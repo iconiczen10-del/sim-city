@@ -68,6 +68,7 @@ export function resolveLoanDefault(params: {
       const value = Math.round(house.rentPrice * 8);
       recovered += value;
       house.ownerId = 'gov';
+      house.coOwnerId = null;
       house.forSale = true;
       house.buyPrice = house.buyPrice ?? value;
       loan.balance = Math.max(0, Math.round((loan.balance - value) * 100) / 100);

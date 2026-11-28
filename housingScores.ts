@@ -11,6 +11,10 @@ function r1(n: number): number {
   return Math.round(clamp(n, 0, 100) * 10) / 10;
 }
 
+export function isHouseOwner(house: House, citizenId: string): boolean {
+  return house.ownerId === citizenId || house.coOwnerId === citizenId;
+}
+
 export function computeHouseScores(
   house: House,
   occupants: Citizen[] = [],
@@ -23,9 +27,10 @@ export function computeHouseScores(
   const dist = DISTRICTS[house.district];
   const count = house.occupantIds.length;
 
-  let comfort = spec.baseComfort * (house.condition / 100);
+  let comfort = spec.baseComfort * (house.condition / 100) + (house.comfortBonus ?? 0);
   if (house.condition < 40) comfort -= (40 - house.condition) * 0.45;
   if (count > house.capacity) comfort -= (count - house.capacity) * 8;
+  if (house.neglectRiskUntilDay) comfort -= 4;
 
   let space = 100;
   if (count > 0) {
@@ -52,6 +57,7 @@ export function computeHouseScores(
   let safety = dist.safetyBase;
   if (house.condition < 40) safety -= (40 - house.condition) * 0.55;
   if (count > house.capacity) safety -= 12;
+  if (house.neglectRiskUntilDay) safety -= 5;
 
   return { comfort: r1(comfort), space: r1(space), noise, privacy: r1(privacy), safety: r1(safety) };
 }
@@ -88,7 +94,7 @@ export function syncCitizenHousingLinks(citizens: Citizen[], houses: House[], sh
   }
 
   for (const c of citizens) {
-    const ownedIds = houses.filter((h) => h.ownerId === c.id).map((h) => h.id);
+    const ownedIds = houses.filter((h) => isHouseOwner(h, c.id)).map((h) => h.id);
     c.ownedHouseIds = ownedIds;
     if (!c.alive) {
       c.homeId = null;
@@ -102,10 +108,11 @@ export function syncCitizenHousingLinks(citizens: Citizen[], houses: House[], sh
       c.ownershipType = 'homeless';
       c.roommateIds = [];
     } else {
+      const ownsHere = isHouseOwner(home, c.id);
       c.homeId = home.id;
       c.homeType = home.type;
-      c.landlordId = home.ownerId === 'gov' || home.ownerId === c.id ? null : home.ownerId;
-      c.ownershipType = home.ownerId === c.id ? 'owned' : 'rented';
+      c.landlordId = home.ownerId === 'gov' || ownsHere ? null : home.ownerId;
+      c.ownershipType = ownsHere ? 'owned' : 'rented';
       c.roommateIds = home.occupantIds.filter((id) => id !== c.id);
       if (c.youngAdultPhase === 'dependent_youth') c.seekingHousing = false;
     }

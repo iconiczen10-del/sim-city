@@ -50,7 +50,11 @@ export type DecisionKind =
   | 'loan_borrow'
   | 'debt_repay'
   | 'debt_coping'
-  | 'inherited_debt_choice';
+  | 'inherited_debt_choice'
+  | 'child_request_response'
+  | 'child_iou_repay'
+  | 'orphan_independence'
+  | 'house_maintenance';
 
 export interface DecisionOutcome {
   day: number;

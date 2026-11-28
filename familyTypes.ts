@@ -102,6 +102,8 @@ export interface CityFamilyState {
   pregnancies: PregnancyRecord[];
 }
 
+import type { ChildIOURecord, ChildRefusalStreak, HouseFundGoal, PendingChildConditional } from './childRequestTypes';
+
 export interface CitizenFamilyFields {
   birthDay?: number;
   birthMonth?: number;
@@ -122,4 +124,11 @@ export interface CitizenFamilyFields {
   parentBond?: ParentBond;
   childSupportShortfalls?: number;
   pregnancy?: PregnancyRecord | null;
+  childIOUs?: ChildIOURecord[];
+  pendingChildConditionals?: PendingChildConditional[];
+  childRefusalStreaks?: Record<string, ChildRefusalStreak>;
+  lastChildRequestDay?: number;
+  orphanIndependent?: boolean;
+  houseFundBalance?: number;
+  houseFundGoal?: HouseFundGoal | null;
 }

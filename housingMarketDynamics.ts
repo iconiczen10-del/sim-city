@@ -7,7 +7,7 @@ import { calculateFixedMonthlyCosts, clamp } from './economy';
 import { makeCityEvent, type SimClock } from './eventFactory';
 import { formatDelta, formatMonthYear } from './formatters';
 import { DISTRICT_ORDER, HOUSE_SPECS } from './housingCatalog';
-import { computeLandlordRent, syncCitizenHousingLinks } from './housingScores';
+import { computeLandlordRent, isHouseOwner, syncCitizenHousingLinks } from './housingScores';
 import type { DistrictId, DistrictMarketMetric, House, HousingState, TypePricePoint } from './housingTypes';
 import { simRand } from './rng';
 import type { SharityState } from './sharityTypes';
@@ -36,7 +36,7 @@ export function stepMonthlyMarketDynamics(params: {
   // 1. Crisis sell-back to government at 85% original price
   for (const c of citizens) {
     if (!c.alive) continue;
-    const owned = housing.houses.filter((h) => h.ownerId === c.id);
+    const owned = housing.houses.filter((h) => isHouseOwner(h, c.id));
     if (owned.length === 0) continue;
     const monthlyCosts = calculateFixedMonthlyCosts(c.homeType).total + 150;
     const inCrisis = c.savings < monthlyCosts * 2;
@@ -49,6 +49,7 @@ export function stepMonthlyMarketDynamics(params: {
     c.savings = Math.round((c.savings + payout) * 100) / 100;
     treasury = Math.round((treasury - payout) * 100) / 100;
     target.ownerId = 'gov';
+    target.coOwnerId = null;
     target.forSale = target.type !== 'shared_room' && !target.condemned;
     const reason = `Financial crisis (savings fell to ${formatDelta(c.savings - payout)})`;
     const msg = `Sold ${target.name} back to government for ${formatDelta(payout)}. Reason: ${reason}.`;

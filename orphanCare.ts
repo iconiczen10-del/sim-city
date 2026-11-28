@@ -1,86 +1,76 @@
-// orphanCare.ts — Guardian search (grandparents/adult siblings), City Treasury foster fallback, and age-25 trust release
+// orphanCare.ts — Immediate adult transition when ALL parents are dead (release trust, enable work, keep home)
 
+import { recordConsequentialDecision } from './citizenDecisionOutcomes';
 import { appendLedgerEntry, appendLifeLog } from './citizenLedger';
 import { addCitizenMemory } from './citizenMemory';
 import { makeCityEvent, type SimClock } from './eventFactory';
 import { formatDelta } from './formatters';
-import { syncCitizenHousingLinks } from './housingScores';
+import { isHouseOwner, syncCitizenHousingLinks } from './housingScores';
 import { recordSimEvent } from './recordsStore';
 import type { Citizen, CityEvent, CityState } from './types';
 
-export function findLivingGuardianRelative(orphan: Citizen, city: CityState): Citizen | null {
-  const byId = new Map(city.citizens.map((c) => [c.id, c]));
-  const candidates: Citizen[] = [];
+export function makeOrphanAdultImmediately(params: {
+  orphan: Citizen;
+  deceasedHomeId?: string | null;
+  city: CityState;
+  clock: SimClock;
+  dateLabel: string;
+  events: CityEvent[];
+}): void {
+  const { orphan, deceasedHomeId, city, clock, dateLabel, events } = params;
+  if (!orphan.alive) return;
+  const wasAlready = orphan.youngAdultPhase === 'independent' && orphan.orphanIndependent;
 
-  for (const pid of orphan.parentIds ?? []) {
-    const par = byId.get(pid);
-    if (!par) continue;
-    for (const gpId of par.parentIds ?? []) {
-      const gp = byId.get(gpId);
-      if (gp && gp.alive && gp.id !== orphan.id) candidates.push(gp);
-    }
-    for (const sibId of par.childrenIds ?? []) {
-      const sib = byId.get(sibId);
-      if (sib && sib.alive && sib.id !== orphan.id && sib.age >= 25) candidates.push(sib);
-    }
-  }
-  if (candidates.length === 0) return null;
-  candidates.sort((a, b) => ((b.homeId ? 500 : 0) + b.savings) - ((a.homeId ? 500 : 0) + a.savings));
-  return candidates[0];
-}
-
-export function placeOrphanWithGuardianOrTreasury(
-  orphan: Citizen,
-  city: CityState,
-  clock: SimClock,
-  dateLabel: string,
-  events: CityEvent[]
-): void {
-  if (!orphan.alive || orphan.age >= 25) return;
-  orphan.youngAdultPhase = 'dependent_youth';
-  const relative = findLivingGuardianRelative(orphan, city);
-
-  if (relative) {
-    orphan.guardianId = relative.id;
-    const relHouse = relative.homeId ? city.housing.houses.find((h) => h.id === relative.homeId) : undefined;
-    if (relHouse) {
-      for (const h of city.housing.houses) h.occupantIds = h.occupantIds.filter((id) => id !== orphan.id);
-      relHouse.occupantIds.push(orphan.id);
-    }
-    syncCitizenHousingLinks(city.citizens, city.housing.houses, city.sharity);
-    addCitizenMemory(orphan, clock, dateLabel, 'helped', `Taken in by relative ${relative.name} after losing parents.`, 16);
-    appendLifeLog(orphan, clock.totalDays, dateLabel, 'mood', `Moved under guardianship of relative ${relative.name}.`);
-    appendLifeLog(relative, clock.totalDays, dateLabel, 'mood', `Took in orphaned relative ${orphan.name}.`);
-    events.push(makeCityEvent(clock, `guard_${orphan.id}`, {
-      type: 'inheritance', citizenId: orphan.id, citizenName: orphan.name,
-      title: 'Relative Guardian Assigned',
-      detail: `${relative.name} took in ${orphan.name} (age ${orphan.age}) to raise until 25.`,
-    }));
-    recordSimEvent({
-      simDay: clock.totalDays, dateLabel, category: 'citizens', subType: 'orphan_guardian',
-      subjectId: orphan.id, subjectKind: 'citizen', subjectName: orphan.name,
-      summary: `${orphan.name} placed with relative guardian ${relative.name}`,
-      detail: { guardianId: relative.id, guardianName: relative.name },
-    });
-    return;
+  // Release any legacy trustFund immediately into savings
+  const legacyTrust = orphan.trustFund ?? 0;
+  if (legacyTrust > 0) {
+    orphan.savings = Math.round((orphan.savings + legacyTrust) * 100) / 100;
+    orphan.trustFund = 0;
+    appendLedgerEntry(orphan, clock.totalDays, dateLabel, 'income', 'Inheritance', 'Released trust fund upon orphan independence', legacyTrust);
   }
 
-  // No living relative: City Treasury provides housing + upkeep until 25
-  orphan.guardianId = 'treasury';
-  if (!orphan.homeId) {
-    const room = city.housing.houses.find((h) => h.type === 'shared_room' && !h.condemned && h.occupantIds.length < h.capacity)
-      ?? city.housing.houses.find((h) => !h.condemned && h.occupantIds.length < h.capacity);
-    if (room && !room.occupantIds.includes(orphan.id)) {
-      room.occupantIds.push(orphan.id);
-      syncCitizenHousingLinks(city.citizens, city.housing.houses, city.sharity);
+  orphan.youngAdultPhase = 'independent';
+  orphan.orphanIndependent = true;
+  orphan.guardianId = null;
+  if (orphan.roleLevel === 'Unemployed') orphan.jobHunting = true;
+
+  // Ensure orphan stays in inherited home or parents' rented lease, or shared sibling home
+  const houses = city.housing.houses;
+  const curHome = orphan.homeId ? houses.find((h) => h.id === orphan.homeId && !h.condemned) : undefined;
+  const inheritedOwned = houses.find((h) => isHouseOwner(h, orphan.id) && !h.condemned);
+  const parentLease = deceasedHomeId ? houses.find((h) => h.id === deceasedHomeId && !h.condemned) : undefined;
+  if (!curHome) {
+    const target = inheritedOwned ?? parentLease ?? houses.find((h) => !h.condemned && h.type === 'shared_room' && h.occupantIds.length < h.capacity);
+    if (target) {
+      for (const h of houses) h.occupantIds = h.occupantIds.filter((id) => id !== orphan.id);
+      target.occupantIds.push(orphan.id);
+      syncCitizenHousingLinks(city.citizens, houses, city.sharity);
     }
+  } else if (inheritedOwned && curHome.id !== inheritedOwned.id && curHome.ownerId === 'gov') {
+    for (const h of houses) h.occupantIds = h.occupantIds.filter((id) => id !== orphan.id);
+    inheritedOwned.occupantIds.push(orphan.id);
+    syncCitizenHousingLinks(city.citizens, houses, city.sharity);
   }
-  appendLifeLog(orphan, clock.totalDays, dateLabel, 'money', 'City Treasury assigned youth housing & basic upkeep until age 25.');
-  events.push(makeCityEvent(clock, `tguard_${orphan.id}`, {
-    type: 'inheritance', citizenId: orphan.id, citizenName: orphan.name,
-    title: 'Treasury Youth Care',
-    detail: `${orphan.name} (no living relatives) placed under City Treasury support until 25.`,
+
+  if (wasAlready) return;
+  addCitizenMemory(orphan, clock, dateLabel, 'orphan', 'Became an independent adult immediately after losing both parents.', -36);
+  appendLifeLog(orphan, clock.totalDays, dateLabel, 'mood', 'Stepped into adult independence immediately after losing both parents; began job hunting.');
+  recordConsequentialDecision({
+    citizen: orphan, clock, dateLabel, kind: 'orphan_independence', category: 'family',
+    title: 'Immediate Orphan Independence', chosenOption: 'Become Independent Adult & Seek Work', altOption: 'Wait Until 25',
+    chosenReason: 'All parents passed away; emancipated immediately to keep home and earn income.',
+    chosenFactors: [{ label: 'Survival Responsibility', value: 45 }], altFactors: [{ label: 'Youth Dependency', value: -20 }],
+  });
+  events.push(makeCityEvent(clock, `orphi_${orphan.id}`, {
+    type: 'child-adult', citizenId: orphan.id, citizenName: orphan.name,
+    title: 'Orphan Emancipated Immediately', detail: `${orphan.name} (age ${orphan.age}) became an independent adult after losing all parents.`,
   }));
+  recordSimEvent({
+    simDay: clock.totalDays, dateLabel, category: 'citizens', subType: 'orphan_independent',
+    subjectId: orphan.id, subjectKind: 'citizen', subjectName: orphan.name,
+    summary: `${orphan.name} (age ${orphan.age}) became independent adult immediately`,
+    detail: { age: orphan.age, savings: orphan.savings, homeId: orphan.homeId },
+  });
 }
 
 export function releaseMinorTrustFundAt25(child: Citizen, totalDay: number, dateLabel: string): void {

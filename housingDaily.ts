@@ -28,6 +28,9 @@ export function stepHousingDailyEffects(params: {
       h.maintenanceUntilDay = undefined;
       if (h.condition > 0) h.condemned = false;
     }
+    if (h.neglectRiskUntilDay && clock.totalDays > h.neglectRiskUntilDay) {
+      h.neglectRiskUntilDay = undefined;
+    }
   }
   syncCitizenHousingLinks(citizens, housing.houses, sharity);
   const byHouse = new Map(housing.houses.map((h) => [h.id, h]));

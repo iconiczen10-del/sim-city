@@ -73,5 +73,6 @@ export const EVENT_TYPE_COLORS: Record<EventCategory, string> = {
   loan: 'text-cyan-300',
   'debt-default': 'text-rose-400',
   inheritance: 'text-amber-300',
+  'house-maint': 'text-amber-300',
   system: 'text-emerald-300',
 };

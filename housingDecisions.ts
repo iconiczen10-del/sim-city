@@ -7,7 +7,7 @@ import type { SimClock } from './eventFactory';
 import { formatDelta } from './formatters';
 import { HOUSE_SPECS } from './housingCatalog';
 import { computeHousingSatisfaction, HOME_TYPE_ORDER, seedHousingPreferences, stepAnnualPreferenceDrift } from './housingPreferences';
-import { getTenantMonthlyRent } from './housingScores';
+import { getTenantMonthlyRent, isHouseOwner } from './housingScores';
 import type { House, HousingState } from './housingTypes';
 import type { SharityState } from './sharityTypes';
 import type { Citizen } from './types';
@@ -51,14 +51,14 @@ export function evaluateCitizenHousingDecisions(params: {
     if (!house) { c.seekingHousing = true; continue; }
 
     const netPay = Math.max(0, c.lastGrossPay - c.lastTax + (c.lastRentalIncome ?? 0));
-    const myRent = house.ownerId === c.id ? 0 : Math.round(getTenantMonthlyRent(house, byCit) * (c.friendRentDiscount ?? 1));
+    const myRent = isHouseOwner(house, c.id) ? 0 : Math.round(getTenantMonthlyRent(house, byCit) * (c.friendRentDiscount ?? 1));
     const activeEntry = (c.housingHistory ?? []).find((h) => !h.endDay);
     const yearsHere = activeEntry ? (clock.totalDays - activeEntry.startDay) / 360 : 0;
     const stabilityHold = yearsHere >= 2 ? 12 + c.traits.loyalty * 0.12 : 0;
     const targetRent = HOUSE_SPECS[c.housingPrefs.preferredType].baseRent;
 
     // Downgrade trigger
-    const needsDowngrade = house.ownerId !== c.id && ((netPay > 0 && myRent > netPay * 0.5) || c.roleLevel === 'Unemployed' || c.savings < myRent * 3);
+    const needsDowngrade = !isHouseOwner(house, c.id) && ((netPay > 0 && myRent > netPay * 0.5) || c.roleLevel === 'Unemployed' || c.savings < myRent * 3);
     if (needsDowngrade && myRent > 95) {
       if (c.traits.pride > 70 && c.traits.survivalInstinct <= 60) {
         recordConsequentialDecision({

@@ -1,27 +1,22 @@
-// CitizenProfileModal.tsx — Citizen profile with Traits, Needs, Health, Emotions, Decisions, Inventory, Why?, Memory, and Life Log
+// CitizenProfileModal.tsx — Citizen profile inspector with 8 reorganized tabs across PC and mobile
 
 import { X } from 'lucide-react';
 import { useState } from 'react';
-import { CitizenDecisionsTab } from './CitizenDecisionsTab';
+import { CitizenCareerTab } from './CitizenCareerTab';
 import { CitizenDebtTab } from './CitizenDebtTab';
-import { CitizenEmotionsTab } from './CitizenEmotionsTab';
 import { CitizenFamilyTab } from './CitizenFamilyTab';
 import { CitizenFinancials } from './CitizenFinancials';
-import { CitizenHealthTab } from './CitizenHealthTab';
 import { CitizenHousingTab } from './CitizenHousingTab';
 import { CitizenInventoryPanel } from './CitizenInventoryPanel';
-import { CitizenMemoryTab } from './CitizenMemoryTab';
-import { CitizenNeedsTab } from './CitizenNeedsTab';
-import { CitizenRecordsTab } from './CitizenRecordsTab';
-import { CitizenOverviewHousing } from './CitizenOverviewHousing';
+import { CitizenMemoryHubTab, type MemorySubTab } from './CitizenMemoryHubTab';
+import { CitizenMindBodyTab } from './CitizenMindBodyTab';
 import { CitizenOverviewStats } from './CitizenOverviewStats';
 import { CitizenSharityCard } from './CitizenSharityCard';
-import { CitizenTraitsTab } from './CitizenTraitsTab';
-import { CitizenWhyTab } from './CitizenWhyTab';
-import { CitizenWorkSection } from './CitizenWorkSection';
 import { DEATH_CAUSE_LABELS, EDUCATION_LABELS, formatDelta, TIER_STYLES } from './formatters';
 import { SparkChart } from './SparkChart';
 import type { Citizen, CityState } from './types';
+
+export type ProfileTab = 'overview' | 'family' | 'housing' | 'career' | 'debt' | 'mind_body' | 'inventory' | 'memory';
 
 interface CitizenProfileModalProps {
   citizen: Citizen;
@@ -34,30 +29,28 @@ interface CitizenProfileModalProps {
   onClose: () => void;
 }
 
-type ProfileTab = 'overview' | 'family' | 'housing' | 'debt' | 'traits' | 'needs' | 'health' | 'emotions' | 'decisions' | 'inventory' | 'why' | 'memory' | 'records';
-
 const TABS: { id: ProfileTab; label: string }[] = [
-  { id: 'overview', label: 'Overview' }, { id: 'family', label: 'Family' }, { id: 'housing', label: 'Housing' }, { id: 'debt', label: 'Debt' },
-  { id: 'traits', label: 'Traits' }, { id: 'needs', label: 'Needs' }, { id: 'health', label: 'Health' }, { id: 'emotions', label: 'Emotions' },
-  { id: 'decisions', label: 'Decisions' }, { id: 'inventory', label: 'Inventory' }, { id: 'why', label: 'Why?' }, { id: 'memory', label: 'Memory' }, { id: 'records', label: 'Records' },
+  { id: 'overview', label: 'Overview' }, { id: 'family', label: 'Family' }, { id: 'housing', label: 'Housing' },
+  { id: 'career', label: 'Job/Career' }, { id: 'debt', label: 'Debt' }, { id: 'mind_body', label: 'Mind & Body' },
+  { id: 'inventory', label: 'Inventory' }, { id: 'memory', label: 'Memory' },
 ];
 
 export function CitizenProfileModal({ citizen, city, onUpdateCity, onSelectCitizen, onOpenSharityProfile, onOpenSharityPost, initialTab, onClose }: CitizenProfileModalProps) {
   const [tab, setTab] = useState<ProfileTab>(initialTab ?? 'overview');
+  const [memorySubTab, setMemorySubTab] = useState<MemorySubTab>('memories');
   const [highlightedDecisionId, setHighlightedDecisionId] = useState<string | null>(null);
 
   const tierStyle = TIER_STYLES[citizen.tier];
   const employer = citizen.employerId ? city.companies.find((c) => c.id === citizen.employerId) : null;
-  const roleLabel = citizen.alive
-    ? `${citizen.roleLevel}${employer ? ` @ ${employer.name}` : ''}`
-    : `Former ${citizen.previousRole ?? citizen.roleLevel}`;
+  const roleLabel = citizen.alive ? `${citizen.roleLevel}${employer ? ` @ ${employer.name}` : ''}` : `Former ${citizen.previousRole ?? citizen.roleLevel}`;
   const savingsPoints = citizen.history.map((h) => ({ label: h.label, value: h.savings }));
   const moodPoints = citizen.history.map((h) => ({ label: h.label, value: Math.round(h.mood) }));
   const statusPoints = citizen.history.map((h) => ({ label: h.label, value: h.statusScore }));
 
   function jumpToDecision(decId: string) {
     setHighlightedDecisionId(decId);
-    setTab('decisions');
+    setMemorySubTab('decisions');
+    setTab('memory');
   }
 
   return (
@@ -97,11 +90,9 @@ export function CitizenProfileModal({ citizen, city, onUpdateCity, onSelectCitiz
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`px-2.5 py-1.5 text-xs rounded whitespace-nowrap shrink-0 transition-colors cursor-pointer ${tab === t.id ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-400 hover:text-slate-100'}`}
+                className={`min-h-[44px] sm:min-h-0 px-2.5 py-1.5 text-xs rounded whitespace-nowrap shrink-0 transition-colors cursor-pointer ${tab === t.id ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-400 hover:text-slate-100'}`}
               >
                 {t.label}
-                {t.id === 'decisions' && citizen.decisions.length > 0 ? ` (${citizen.decisions.length})` : ''}
-                {t.id === 'memory' && citizen.memories.length > 0 ? ` (${citizen.memories.length})` : ''}
               </button>
             ))}
           </div>
@@ -113,16 +104,13 @@ export function CitizenProfileModal({ citizen, city, onUpdateCity, onSelectCitiz
               <div className="bg-[#0c1220] border border-slate-800/80 rounded-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-slate-300">Latest shift: {citizen.changeExplanations[0].summary}</span>
                 {(citizen.changeExplanations[0].decisionId || (citizen.changeExplanations[0].postId && onOpenSharityPost)) && (
-                  <button type="button" onClick={() => citizen.changeExplanations[0].decisionId ? jumpToDecision(citizen.changeExplanations[0].decisionId!) : onOpenSharityPost?.(citizen.changeExplanations[0].postId!)} className="text-amber-300 hover:text-amber-200 font-medium cursor-pointer shrink-0">
+                  <button type="button" onClick={() => citizen.changeExplanations[0].decisionId ? jumpToDecision(citizen.changeExplanations[0].decisionId!) : onOpenSharityPost?.(citizen.changeExplanations[0].postId!)} className="min-h-[44px] sm:min-h-0 inline-flex items-center text-amber-300 hover:text-amber-200 font-medium cursor-pointer shrink-0">
                     Explain this change →
                   </button>
                 )}
               </div>
             )}
-            <CitizenOverviewHousing citizen={citizen} city={city} onSelectCitizen={onSelectCitizen} />
             <CitizenSharityCard citizen={citizen} city={city} onOpenSharityProfile={onOpenSharityProfile} />
-            <CitizenWorkSection citizen={citizen} city={city} />
-            <CitizenInventoryPanel citizen={citizen} />
             <CitizenFinancials citizen={citizen} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <SparkChart title="Savings Over Time" points={savingsPoints} strokeColor="#fbbf24" formatValue={(v) => formatDelta(v)} />
@@ -134,16 +122,22 @@ export function CitizenProfileModal({ citizen, city, onUpdateCity, onSelectCitiz
 
         {tab === 'family' && <CitizenFamilyTab citizen={citizen} city={city} onSelectCitizen={onSelectCitizen} />}
         {tab === 'housing' && <CitizenHousingTab citizen={citizen} city={city} onSelectCitizen={onSelectCitizen} />}
+        {tab === 'career' && <CitizenCareerTab citizen={citizen} city={city} onSelectCitizen={onSelectCitizen} onOpenSharityPost={onOpenSharityPost} />}
         {tab === 'debt' && <CitizenDebtTab citizen={citizen} city={city} />}
-        {tab === 'traits' && <CitizenTraitsTab citizen={citizen} />}
-        {tab === 'needs' && <CitizenNeedsTab citizen={citizen} currentDay={city.totalDays} />}
-        {tab === 'health' && <CitizenHealthTab citizen={citizen} currentDay={city.totalDays} />}
-        {tab === 'emotions' && <CitizenEmotionsTab citizen={citizen} />}
-        {tab === 'decisions' && <CitizenDecisionsTab citizen={citizen} highlightedDecisionId={highlightedDecisionId} onHighlightDecision={setHighlightedDecisionId} />}
+        {tab === 'mind_body' && <CitizenMindBodyTab citizen={citizen} currentDay={city.totalDays} />}
         {tab === 'inventory' && <CitizenInventoryPanel citizen={citizen} city={city} onUpdateCity={onUpdateCity} showFullDetails />}
-        {tab === 'why' && <CitizenWhyTab citizen={citizen} highlightedDecisionId={highlightedDecisionId} onHighlightDecision={(id) => (id ? jumpToDecision(id) : setHighlightedDecisionId(null))} onOpenSharityPost={onOpenSharityPost} />}
-        {tab === 'memory' && <CitizenMemoryTab citizen={citizen} currentTotalDay={city.totalDays} onJumpToDecision={jumpToDecision} />}
-        {tab === 'records' && <CitizenRecordsTab citizen={citizen} totalDays={city.totalDays} />}
+        {tab === 'memory' && (
+          <CitizenMemoryHubTab
+            citizen={citizen}
+            totalDays={city.totalDays}
+            subTab={memorySubTab}
+            onChangeSubTab={setMemorySubTab}
+            highlightedDecisionId={highlightedDecisionId}
+            onHighlightDecision={setHighlightedDecisionId}
+            onJumpToDecision={jumpToDecision}
+            onOpenSharityPost={onOpenSharityPost}
+          />
+        )}
       </div>
     </div>
   );

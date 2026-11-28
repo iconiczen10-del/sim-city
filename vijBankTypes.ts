@@ -67,6 +67,7 @@ export interface BankLoan {
   reasonWhy: string;
   termsWhat: string;
   decisionHow: string;
+  pendingTransfer?: boolean;
   paymentHistory: LoanPaymentMark[];
 }
 
@@ -123,6 +124,18 @@ export interface VijBankState {
   bankruptDryMonths: number;
   personalityHistory: BankPersonalityShift[];
   loans: BankLoan[];
+  pendingInheritedDebts?: PendingInheritedDebt[];
+}
+
+export interface PendingInheritedDebt {
+  id: string;
+  fromId: string;
+  fromName: string;
+  heirId: string;
+  loanIds: string[];
+  inheritedHouseIds: string[];
+  deathDay: number;
+  dueDay: number;
 }
 
 export interface CitizenDebtFields {

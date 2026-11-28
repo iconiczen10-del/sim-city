@@ -8,6 +8,7 @@ import { addCitizenMemory } from './citizenMemory';
 import { recordMartRetailLedger, recordWholesaleLedgers } from './companyLedger';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './constants';
 import { processCitizenDailySurvival } from './dailyCitizen';
+import { stepDailyCityUpgrades } from './dailySimExtras';
 import { stepElectricityDailyDemand } from './electricityDemand';
 import { stepElectricityGridDaily } from './electricityGrid';
 import { createInitialElectricityState } from './electricitySetup';
@@ -64,7 +65,7 @@ export function advanceSimulationDayWithBoard(prev: CityState, lastMeeting?: Boa
   for (const c of citizens) {
     if (!c.alive) continue;
     if (day === 1) c.monthlyLedger = [];
-    if (c.roleLevel === 'Unemployed' && c.age >= 25) {
+    if (c.roleLevel === 'Unemployed' && (c.age >= 25 || c.orphanIndependent)) {
       c.unemployedDays += 1;
       if (c.unemployedDays >= 90 && c.skill > 6) c.skill = Math.round((c.skill - 0.15) * 10) / 10;
     } else c.unemployedDays = 0;
@@ -82,6 +83,7 @@ export function advanceSimulationDayWithBoard(prev: CityState, lastMeeting?: Boa
     shortageMap.set(c.id, res.shortageToday);
   }
   stepFamilyAndAgingDaily({ city: cityDraft, clock, dateLabel, events: newEvents });
+  stepDailyCityUpgrades(cityDraft, clock, dateLabel, newEvents);
   citizens = cityDraft.citizens;
   treasury = stepHousingMarketDaily({ citizens, housing, sharity, treasury, clock, dateLabel, events: newEvents });
   stepElectricityDailyDemand({ electricity, housing, citizens, companies, sharity, bank, clock, dateLabel });

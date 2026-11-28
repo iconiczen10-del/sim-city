@@ -3,10 +3,12 @@
 import { recordConsequentialDecision } from './citizenDecisionOutcomes';
 import { applyEmotionPulse } from './citizenEmotions';
 import { appendLedgerEntry, appendLifeLog } from './citizenLedger';
+import { addCitizenMemory } from './citizenMemory';
 import { clamp } from './economy';
 import { makeCityEvent, type SimClock } from './eventFactory';
 import { formatDelta } from './formatters';
-import { syncCitizenHousingLinks } from './housingScores';
+import { moveCitizenToHouse } from './housingEviction';
+import { isHouseOwner, syncCitizenHousingLinks } from './housingScores';
 import { recordSimEvent } from './recordsStore';
 import { adjustAffinity } from './sharityAffinity';
 import { recordPost } from './sharityPosting';
@@ -30,18 +32,35 @@ export function resolveAge25Transition(child: Citizen, parents: Citizen[], city:
   const livingParents = parents.filter((p) => p.alive);
   const parentSavings = livingParents.reduce((s, p) => s + p.savings, 0);
 
+  const multiHomeParent = livingParents.find((p) => city.housing.houses.filter((h) => isHouseOwner(h, p.id)).length >= 2);
+  const giftHouseCand = multiHomeParent
+    ? city.housing.houses.filter((h) => isHouseOwner(h, multiHomeParent.id) && !h.condemned).sort((a, b) => (a.id === multiHomeParent.homeId ? 1 : 0) - (b.id === multiHomeParent.homeId ? 1 : 0))[0]
+    : undefined;
   const scores = {
     leave_independent: cap * 0.6 + bond.gratitude * 0.25 + (child.savings > 400 ? 22 : 0) + (child.traits.discipline - 40) * 0.3,
     stay_home: bond.love * 0.5 + (100 - bond.independenceTension) * 0.35 + (child.savings < 300 ? 18 : 0) - child.traits.pride * 0.15,
     leave_tension: bond.independenceTension * 0.55 + bond.financialTension * 0.35 + (100 - bond.love) * 0.2,
     leave_conflict: (bond.financialTension >= 55 && bond.love < 45 ? 48 : 10) + (100 - child.traits.patience) * 0.35,
     ask_large_sum: (parentSavings > 4500 && child.traits.ambition >= 55 ? 42 : 12) + child.traits.greed * 0.3 + cap * 0.2,
+    gift_house: multiHomeParent && giftHouseCand ? (multiHomeParent.traits.kindness * 0.45 + multiHomeParent.traits.loyalty * 0.35 + bond.love * 0.3 + 22) : -200,
   };
   const chosen = (Object.entries(scores) as [keyof typeof scores, number][]).sort((a, b) => b[1] - a[1])[0][0];
 
   let summaryText = '';
   let chosenLabel = '';
-  if (chosen === 'stay_home') {
+  if (chosen === 'gift_house' && multiHomeParent && giftHouseCand) {
+    child.youngAdultPhase = 'independent';
+    chosenLabel = `Gifted House (${giftHouseCand.name})`;
+    giftHouseCand.ownerId = child.id;
+    giftHouseCand.coOwnerId = null;
+    giftHouseCand.forSale = false;
+    moveCitizenToHouse({ citizen: child, target: giftHouseCand, housing: city.housing, allCitizens: city.citizens, clock, dateLabel, reason: `Gifted ${giftHouseCand.name} at 25 by ${multiHomeParent.name}`, events });
+    syncCitizenHousingLinks(city.citizens, city.housing.houses, city.sharity);
+    addCitizenMemory(child, clock, dateLabel, 'parent_gift', `${multiHomeParent.name} gifted ${giftHouseCand.name} at age 25.`, 35);
+    appendLifeLog(multiHomeParent, clock.totalDays, dateLabel, 'money', `Gifted secondary home ${giftHouseCand.name} to ${child.name} at age 25.`);
+    adjustAffinity(city.sharity, child.id, multiHomeParent.id, 12);
+    summaryText = `Turned 25 and received ${giftHouseCand.name} as a gift from ${multiHomeParent.name}.`;
+  } else if (chosen === 'stay_home') {
     child.youngAdultPhase = 'stay_home';
     chosenLabel = 'Stay Home With Parents';
     summaryText = `Turned 25 and stayed in the family home with mutual warmth.`;

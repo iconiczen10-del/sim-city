@@ -4,7 +4,8 @@ import { ArrowLeft } from 'lucide-react';
 import { ElectricityLedgerCard } from './ElectricityLedgerCard';
 import { formatDelta, formatSignedDelta } from './formatters';
 import { DISTRICTS, HOUSE_SPECS } from './housingCatalog';
-import { getHouseMonthlyMaintenance, getTenantMonthlyRent } from './housingScores';
+import { getHouseMonthlyMaintenance, getTenantMonthlyRent, isHouseOwner } from './housingScores';
+import { HouseSharedAppliancesCard } from './HouseSharedAppliancesCard';
 import { HouseSubsidyCard } from './HouseSubsidyCard';
 import { HousingSimGodExtraPanel } from './HousingSimGodExtraPanel';
 import { HousingSimGodPanel } from './HousingSimGodPanel';
@@ -17,6 +18,7 @@ interface HousingDetailViewProps { city: CityState; house: House; onBack: () => 
 
 export function HousingDetailView({ city, house, onBack, onUpdateCity, onSelectCitizen }: HousingDetailViewProps) {
   const owner = house.ownerId === 'gov' ? null : city.citizens.find((c) => c.id === house.ownerId) ?? null;
+  const coOwner = house.coOwnerId ? city.citizens.find((c) => c.id === house.coOwnerId) ?? null : null;
   const occupants = city.citizens.filter((c) => house.occupantIds.includes(c.id));
   const perTenant = getTenantMonthlyRent(house);
   const maint = getHouseMonthlyMaintenance(house);
@@ -54,7 +56,7 @@ export function HousingDetailView({ city, house, onBack, onUpdateCity, onSelectC
             <div className="text-slate-400">
               Owner: {owner ? (
                 <button type="button" onClick={() => onSelectCitizen(owner.id)} className="text-amber-300 hover:underline cursor-pointer">{owner.name}</button>
-              ) : 'Government'} · {house.buyPrice ? `Buy ${formatDelta(house.buyPrice)}` : 'Rent only'}
+              ) : 'Government'}{coOwner ? (<> &amp; <button type="button" onClick={() => onSelectCitizen(coOwner.id)} className="text-amber-300 hover:underline cursor-pointer">{coOwner.name}</button></>) : ''} · {house.buyPrice ? `Buy ${formatDelta(house.buyPrice)}` : 'Rent only'}
             </div>
           </div>
         </div>
@@ -89,7 +91,7 @@ export function HousingDetailView({ city, house, onBack, onUpdateCity, onSelectC
                     <div className="text-slate-400">{c.roleLevel} · Mood {Math.round(c.mood)}</div>
                   </div>
                   <div className="text-right font-mono tabular-nums">
-                    <div className="text-amber-300">{house.ownerId === c.id ? 'Owner' : `${formatDelta(perTenant)}/mo`}</div>
+                    <div className="text-amber-300">{house.coOwnerId === c.id ? 'Co-Owner' : isHouseOwner(house, c.id) ? 'Owner' : `${formatDelta(perTenant)}/mo`}</div>
                     {(c.rentArrearsMonths ?? 0) > 0 && <div className="text-rose-400">{c.rentArrearsMonths}mo overdue</div>}
                   </div>
                 </button>
@@ -116,7 +118,7 @@ export function HousingDetailView({ city, house, onBack, onUpdateCity, onSelectC
             <h3 className="font-display text-sm font-semibold text-slate-100">Maintenance & Eviction Log</h3>
             {house.maintenanceHistory.slice(0, 5).map((m, i) => (
               <div key={`m_${i}`} className="flex justify-between text-slate-400 font-mono tabular-nums">
-                <span>{m.dateLabel} · {m.ownerLabel}</span>
+                <span>{m.dateLabel} · {m.actionLabel ?? m.ownerLabel}</span>
                 <span>{formatDelta(m.cost)} ({formatSignedDelta(m.deltaCondition).replace('∆', '')} cond)</span>
               </div>
             ))}
@@ -134,6 +136,7 @@ export function HousingDetailView({ city, house, onBack, onUpdateCity, onSelectC
       </div>
 
       <HouseSubsidyCard house={house} />
+      <HouseSharedAppliancesCard house={house} />
       <ElectricityLedgerCard title={`Electricity Ledger — ${house.name}`} ledger={house.electricLedger} profile={house.usageProfile} tariff={city.electricity?.tariff} />
       <div className="bg-[#111827] border border-slate-800/90 rounded-lg p-4">
         <RecordsPanel pageSize={3} fixedSubjectId={house.id} title={`House Records — ${house.name}`} refreshKey={city.totalDays} maxDay={city.totalDays} />

@@ -97,3 +97,35 @@ export function computeHousePrices(type: HomeType, district: DistrictId): { base
     buyPrice: spec.baseBuyPrice !== null ? Math.round(spec.baseBuyPrice * mult) : null,
   };
 }
+
+export const MAINT_CONDITION_THRESHOLD = 65;
+export const MAX_RENOVATION_COMFORT_BONUS = 15;
+export const MAX_HOUSE_MAINT_COST = 4000;
+
+export const HOUSE_TYPE_MAINT_SCALE: Record<HomeType, number> = {
+  shared_room: 0.7,
+  small_flat: 0.7,
+  apartment: 1.0,
+  villa: 1.5,
+  mansion: 2.0,
+};
+
+export interface MaintOptionSpec {
+  id: number;
+  label: string;
+  costRange: [number, number];
+  condGainRange: [number, number];
+}
+
+export const HOUSE_MAINTENANCE_OPTIONS: MaintOptionSpec[] = [
+  { id: 1, label: 'Delay / Do Nothing', costRange: [0, 0], condGainRange: [-3, -3] },
+  { id: 2, label: 'DIY Fix', costRange: [20, 150], condGainRange: [2, 6] },
+  { id: 3, label: 'Minimum Upkeep', costRange: [100, 300], condGainRange: [2, 2] },
+  { id: 4, label: 'Patch Repair', costRange: [200, 600], condGainRange: [4, 4] },
+  { id: 5, label: 'Split Cost With Housemates', costRange: [600, 1200], condGainRange: [10, 10] },
+  { id: 6, label: 'Hire Handyman', costRange: [500, 1200], condGainRange: [10, 10] },
+  { id: 7, label: 'Full Professional Repair', costRange: [1200, 2500], condGainRange: [15, 15] },
+  { id: 8, label: 'Rent Out Room to Fund Repairs', costRange: [0, 0], condGainRange: [2, 3] },
+  { id: 9, label: 'Upgrade & Renovate', costRange: [2500, 4000], condGainRange: [20, 20] },
+  { id: 10, label: 'Sell House', costRange: [0, 0], condGainRange: [0, 0] },
+];

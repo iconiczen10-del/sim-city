@@ -1,4 +1,4 @@
-# Vij — Mobile-Compatible Version (v1.6.0)
+# Vij — Mobile-Compatible Version (v1.8.0)
 
 ## Scope & Breakpoint
 - **Phone layout** activates automatically on narrow screens (`< 640px`, matching Tailwind `sm:` boundary via `matchMedia('(max-width: 639px)')`).
@@ -28,10 +28,11 @@
 4. **Job Market**: Open vacancies (including Vij Bank & GJ named titles and pay bands), and candidate listings.
 
 ## Mobile Citizens & Housing Views
-- **Citizen Debt Tab**: Credit score & band, total debt, DTI ratio, stacked tap-to-expand loan cards (`44px+`), perceived vs actual debt, bank trust, debt shame, repayment strategy, garnishment %, coping actions, and Why/What/How borrowing log.
-- **Housing & Family Tabs**: Combined married **Household Income & Expense Pool** totals, age-scaled courtship & marriage progression (`<= 30` fastest, same-sex inclusive), guaranteed spaced conception (`100d` + age delay, `120–300d` spacing, compulsory `60d` pregnancy, unlimited children up to age 54), Family tab **Expecting · Due Day** and **Next child window** status cards, age-22 child arrivals (`22–24` dependent youth living with parents/guardians until 25 with birth housing upgrades/overcrowding tracking, `Parental Support` income, and parent-paid daily `Child Food/Water`), orphan relative guardian / City Treasury care badges, minor inheritance trust funds, and inherited debt tracking.
-- **Housing Cards**: Each house card displays a clean subsidy status chip and absorbed `∆`, with a `44px+` tap-to-expand reason footer (zero hover-only details). House Detail includes a full Subsidy Status card and tap-to-expand monthly history.
-- **Citizen Housing Tab**: Includes the **What I Know & Electricity Subsidy** panel showing tariff/rule beliefs, active usage conservation %, `Trust in GJ` (`0–100`), latest billing reaction, and tap-to-expand personal bill/subsidy decision history.
+- **Citizens Directory & 8-Tab Profile**: `44px+` mobile `"Filters"` drawer (`Person`, `Work`, `Money`, `Wellbeing`, `Home`, `Family`, `In Memory` Cause of Death), quick presets, 9-field asc/desc sorting, removable filter chips, automatic page-1 reset on filter changes, session persistence across tabs, and reorganized 8-tab Citizen Inspector (`Overview`, `Family`, `Housing`, `Job/Career` with paged history, `Debt`, `Mind & Body` with jump buttons, `Inventory` with L1–L5 standard chips, and `Memory` sub-tabs).
+- **Citizen Debt & Financials Tabs**: Credit score & band, total debt, DTI ratio, stacked tap-to-expand loan cards (`44px+`), perceived vs actual debt, bank trust, debt shame, repayment strategy, garnishment %, coping actions, Why/What/How borrowing log, plus **House Savings Fund** goals and **Parental IOUs** balances.
+- **Housing & Family Tabs**: Combined married **Household Income & Expense Pool** totals, age-scaled courtship & marriage progression (`<= 30` fastest, same-sex inclusive), guaranteed spaced conception (`100d` + age delay, `120–300d` spacing, compulsory `60d` pregnancy, unlimited children up to age 54), Family tab **Expecting · Due Day** and **Next child window** status cards, age-22 child arrivals (`22–24` dependent youth living with parents/guardians until 25 with `Parental Support` income, parent-paid daily `Child Food/Water`, **10-option parental request responses & post-25 IOUs**, and unmet-need-only stress), immediate adult independence when both parents pass away, Day-0 spouse asset inheritance with **10-day deferred 5-option debt settlement**, and **debt-free child inheritance** directly into savings.
+- **Housing Cards & Detail**: Each house card displays subsidy status and absorbed `∆` with `44px+` tap-to-expand details; House Detail displays **Co-Owners**, **Shared Home Appliances** (in NPC-owned homes, shared across all residents and billed once per house), **10-option Monthly Owner Maintenance** logs, Subsidy Status cards, and tap-to-expand monthly history.
+- **Citizen Housing & Inventory Tabs**: Includes **What I Know & Electricity Subsidy** (tariff/rule beliefs, active usage conservation %, `Trust in GJ`, billing history), **Homeowner / Co-Owner** & **House Savings Fund** status, and active **Shared Home Appliances** banners alongside personal electronics.
 
 ## Mobile Settings Screen
 1. **Export**: Downloads the full local JSON records file (`vij-records-day-[simDay]-[date].json`).

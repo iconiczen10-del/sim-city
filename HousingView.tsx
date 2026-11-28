@@ -1,6 +1,7 @@
 // HousingView.tsx — Top-level Housing tab orchestrating Overview KPIs, Houses directory, Market & Loans, and House Detail
 
 import { useState } from 'react';
+import type { ProfileTab } from './CitizenProfileModal';
 import { HousingDetailView } from './HousingDetailView';
 import { HousingListPanel } from './HousingListPanel';
 import { HousingMarketDynamicsPanel } from './HousingMarketDynamicsPanel';
@@ -12,7 +13,7 @@ import type { CityState } from './types';
 interface HousingViewProps {
   city: CityState;
   onUpdateCity: (next: CityState) => void;
-  onSelectCitizen: (citizenId: string, initialTab?: 'overview' | 'housing') => void;
+  onSelectCitizen: (citizenId: string, initialTab?: ProfileTab) => void;
 }
 
 type HousingSubTab = 'houses' | 'preferences' | 'dynamics' | 'market';

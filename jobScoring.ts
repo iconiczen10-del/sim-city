@@ -76,7 +76,7 @@ export function collectApplicantsForVacancy(
 ): VacancyApplicant[] {
   const apps: VacancyApplicant[] = [];
   for (const c of citizens) {
-    if (!c.alive || c.roleLevel === 'Retired' || c.retired || c.age < 25) continue;
+    if (!c.alive || c.roleLevel === 'Retired' || c.retired || (c.age < 25 && !c.orphanIndependent)) continue;
     if (!meetsRoleRequirements(c, vacancy.role)) continue;
     if (c.healthProfile?.breakdownUntilDay && totalDays > 0 && totalDays <= c.healthProfile.breakdownUntilDay) continue;
     const isInternal = c.employerId === comp.id;

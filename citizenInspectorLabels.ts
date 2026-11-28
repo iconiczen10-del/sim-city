@@ -64,6 +64,9 @@ export const MEMORY_KIND_LABELS: Record<MemoryKind, string> = {
   loan_default: 'Loan Default Impact',
   inherited_debt: 'Inherited Debt',
   outer_water: 'Outer City Water',
+  house_maint: 'House Maintenance',
+  parent_gift: 'Parent Gift / Support',
+  parent_refusal: 'Parent Refusal',
 };
 
 export const DECISION_KIND_LABELS: Record<DecisionKind, string> = {
@@ -93,6 +96,10 @@ export const DECISION_KIND_LABELS: Record<DecisionKind, string> = {
   debt_repay: 'Debt Repayment Choice',
   debt_coping: 'Debt Coping Action',
   inherited_debt_choice: 'Inherited Debt Choice',
+  child_request_response: 'Child Request Response',
+  child_iou_repay: 'Parental IOU Repaid',
+  orphan_independence: 'Orphan Independence',
+  house_maintenance: 'House Maintenance',
 };
 
 export const LIFE_LOG_LABELS: Record<LifeLogCategory, string> = {

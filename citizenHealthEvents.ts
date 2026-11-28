@@ -72,7 +72,7 @@ export function finalizeCitizenDeath(
   causeOverride?: DeathCause
 ): number {
   const cause: DeathCause = causeOverride ?? (citizen.thirst <= 0 ? 'dehydration' : citizen.hunger <= 0 ? 'starvation' : 'illness');
-  const estate = Math.round(citizen.savings);
+  const estate = Math.round(citizen.savings + (citizen.houseFundBalance ?? 0));
   const lastInventory = structuredClone(citizen.inventory);
   recordSimEvent({
     simDay: clock.totalDays, dateLabel, category: 'citizens', subType: 'death',
@@ -86,6 +86,8 @@ export function finalizeCitizenDeath(
   citizen.previousRole = citizen.roleLevel;
   citizen.roleLevel = 'Unemployed';
   citizen.savings = 0;
+  citizen.houseFundBalance = 0;
+  citizen.houseFundGoal = null;
   citizen.inventory = { food: [], water: [], outfits: [], household: [], electronics: [] };
   appendLifeLog(citizen, clock.totalDays, dateLabel, 'health', `Passed away from ${DEATH_CAUSE_LABELS[cause].toLowerCase()}.`);
 

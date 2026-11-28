@@ -21,14 +21,17 @@ export function addCitizenMemory(
   dateLabel: string,
   kind: MemoryKind,
   summary: string,
-  rawWeight: number
+  rawWeight: number,
+  exactWeight = false
 ): CitizenMemory {
   const stressAmp = 1 + (citizen.stress / 100) * 0.25;
   const traitAmp =
     rawWeight < 0
       ? 1 + (citizen.traits.discipline - 50) * 0.002 + (citizen.traits.greed - 50) * 0.002
       : 1 + (citizen.traits.kindness - 50) * 0.003;
-  const initialWeight = Math.round(clamp(rawWeight * stressAmp * traitAmp, -100, 100));
+  const initialWeight = exactWeight
+    ? Math.round(clamp(rawWeight, -100, 100))
+    : Math.round(clamp(rawWeight * stressAmp * traitAmp, -100, 100));
 
   const mem: CitizenMemory = {
     id: `mem_${clock.totalDays}_${citizen.id}_${kind}_${simIdSuffix()}`,

@@ -1,5 +1,6 @@
 // monthlyCycle.ts — End-of-month company payroll, taxes, job market, citizen settlement, and treasury
 
+import { repayChildIOUsAfter25 } from './childRequests';
 import type { CompanyBoardState } from './boardTypes';
 import { runCompanyMonthlyAI } from './companyAI';
 import { runCompanyMonthEndFinances } from './companyPayroll';
@@ -9,6 +10,7 @@ import type { ElectricityState } from './electricityTypes';
 import { makeCityEvent, type SimClock } from './eventFactory';
 import { formatDelta, formatMonthYear, formatSimDate } from './formatters';
 import { processJobMarketMonthEnd } from './jobMarket';
+import { stepMonthlyHouseFunds } from './housingFund';
 import { processHousingMonthEnd } from './housingMonthly';
 import type { HousingState } from './housingTypes';
 import { getMartFloorManager } from './martManager';
@@ -61,6 +63,8 @@ export function runCityMonthEnd(params: {
     return res.updated;
   });
 
+  repayChildIOUsAfter25(paidCitizens, clock, dateLabel);
+  stepMonthlyHouseFunds(paidCitizens, housing, clock, dateLabel);
   treasury = processHousingMonthEnd({ citizens: paidCitizens, housing, sharity, treasury, clock, dateLabel, events });
   const nextCitizens = paidCitizens;
   if (electricity) processElectricityMonthEnd({ electricity, housing, citizens: nextCitizens, companies, sharity, clock, dateLabel, events });

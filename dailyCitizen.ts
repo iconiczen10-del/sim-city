@@ -89,11 +89,11 @@ export function processCitizenDailySurvival(
     purchaseFromMart(citizen, mart, 'household', citizen.standards.household, 1, clock, dateLabel, events, { housing });
   }
 
-  const stressStep = stepDailyStress(citizen);
+  const stressStep = stepDailyStress(citizen, 0, allCitizens);
   citizen.stress = stressStep.stress;
   citizen.stressBreakdown = stressStep.breakdown;
   stepCitizenNeedsDaily(citizen, mart, clock, dateLabel, events);
-  stepCitizenElectronicsDaily(citizen, mart, clock, dateLabel, events);
+  stepCitizenElectronicsDaily(citizen, mart, clock, dateLabel, events, housing);
   stepCitizenHealthDaily(citizen, foodStd, waterStd, clock, dateLabel, events);
   applySurvivalInstinctBehavior(citizen, allCitizens, clock, dateLabel);
   if (sharity && allCitizens.length > 0) {

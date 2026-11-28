@@ -5,11 +5,12 @@ import { applyEmotionPulse } from './citizenEmotions';
 import { appendLifeLog } from './citizenLedger';
 import { clamp } from './economy';
 import { getSeasonFromMonth } from './electricityCatalog';
-import { APPLIANCE_CATALOG, createOwnedAppliance } from './electronicsCatalog';
+import { APPLIANCE_CATALOG, createOwnedAppliance, isSharedHouseholdAppliance } from './electronicsCatalog';
 import { buyElectronicsFromMart, ensureMartElectronics } from './electronicsMart';
 import type { ApplianceId, ApplianceTier, OwnedAppliance } from './electronicsTypes';
 import { makeCityEvent, type SimClock } from './eventFactory';
 import { formatDelta } from './formatters';
+import type { House, HousingState } from './housingTypes';
 import type { MartState } from './martTypes';
 import { simRand, simRandFloat } from './rng';
 import type { Citizen, CityEvent } from './types';
@@ -44,8 +45,11 @@ export function seedCitizenElectronics(citizen: Citizen): void {
   citizen.inventory.electronics = owned;
 }
 
-export function hasWorkingAppliance(citizen: Citizen, applianceId: ApplianceId): boolean {
+export function hasWorkingAppliance(citizen: Citizen, applianceId: ApplianceId, house?: House): boolean {
   if (citizen.housePowerCutToday) return false;
+  if (house && house.ownerId !== 'gov' && isSharedHouseholdAppliance(applianceId)) {
+    return (house.sharedAppliances ?? []).some((e) => e.applianceId === applianceId && !e.broken);
+  }
   return (citizen.inventory.electronics ?? []).some((e) => e.applianceId === applianceId && !e.broken);
 }
 
@@ -54,11 +58,14 @@ export function stepCitizenElectronicsDaily(
   mart: MartState,
   clock: SimClock,
   dateLabel: string,
-  events: CityEvent[]
+  events: CityEvent[],
+  housing?: HousingState
 ): void {
   if (!citizen.inventory.electronics) seedCitizenElectronics(citizen);
   ensureMartElectronics(mart);
   const season = getSeasonFromMonth(clock.month);
+  const house = housing && citizen.homeId ? housing.houses.find((h) => h.id === citizen.homeId) : undefined;
+  const isNpcOwnedHouse = Boolean(house && house.ownerId !== 'gov');
 
   for (const item of citizen.inventory.electronics!) {
     if (item.broken) continue;
@@ -78,26 +85,27 @@ export function stepCitizenElectronicsDaily(
 
   // Daily broken / missing / power-cut penalties
   const n = citizen.needs;
-  if (!hasWorkingAppliance(citizen, 'phone')) {
+  if (!hasWorkingAppliance(citizen, 'phone', house)) {
     n.social.value = clamp(n.social.value - 3.5, 0, 100);
     n.fun.value = clamp(n.fun.value - 2.0, 0, 100);
   }
-  if (season === 'Summer' && !hasWorkingAppliance(citizen, 'fan')) {
+  if (season === 'Summer' && !hasWorkingAppliance(citizen, 'fan', house)) {
     citizen.stress = clamp(citizen.stress + 2.2, 0, 100);
     citizen.mood = clamp(citizen.mood - 1.5, 0, 100);
   }
-  if (season === 'Winter' && !hasWorkingAppliance(citizen, 'heater')) {
+  if (season === 'Winter' && !hasWorkingAppliance(citizen, 'heater', house)) {
     citizen.health = clamp(citizen.health - 1.2, 0, 100);
     citizen.mood = clamp(citizen.mood - 1.2, 0, 100);
   }
-  if (hasWorkingAppliance(citizen, 'television')) n.fun.value = clamp(n.fun.value + 4, 0, 100);
-  else if ((citizen.inventory.electronics ?? []).some((e) => e.applianceId === 'television' && e.broken)) n.fun.value = clamp(n.fun.value - 1.5, 0, 100);
-  if (hasWorkingAppliance(citizen, 'laptop')) n.fun.value = clamp(n.fun.value + 3, 0, 100);
-  if (hasWorkingAppliance(citizen, 'washing_machine')) n.hygiene.value = clamp(n.hygiene.value + 3.5, 0, 100);
-  if (!hasWorkingAppliance(citizen, 'lamp')) citizen.mood = clamp(citizen.mood - 1.0, 0, 100);
+  if (hasWorkingAppliance(citizen, 'television', house)) n.fun.value = clamp(n.fun.value + 4, 0, 100);
+  else if (((isNpcOwnedHouse ? house?.sharedAppliances : citizen.inventory.electronics) ?? []).some((e) => e.applianceId === 'television' && e.broken)) n.fun.value = clamp(n.fun.value - 1.5, 0, 100);
+  if (hasWorkingAppliance(citizen, 'laptop', house)) n.fun.value = clamp(n.fun.value + 3, 0, 100);
+  if (hasWorkingAppliance(citizen, 'washing_machine', house)) n.hygiene.value = clamp(n.hygiene.value + 3.5, 0, 100);
+  if (!hasWorkingAppliance(citizen, 'lamp', house)) citizen.mood = clamp(citizen.mood - 1.0, 0, 100);
 
-  // Buying / replacement logic
+  // Buying / replacement logic (dependent youths use childRequests, NPC-owned house shared items handled by owner)
   if (citizen.housePowerCutToday || mart.closedDaysLeft > 0 || mart.closedUntilFunded) return;
+  if (citizen.youngAdultPhase === 'dependent_youth' && !citizen.orphanIndependent) return;
   const wantOrder: ApplianceId[] = [
     'phone', 'lamp', 'cooker', 'fridge',
     ...(season === 'Summer' ? ['fan' as const] : []),
@@ -106,6 +114,7 @@ export function stepCitizenElectronicsDaily(
   ];
   const preferredTier = tierForCitizen(citizen);
   for (const appId of wantOrder) {
+    if (isNpcOwnedHouse && isSharedHouseholdAppliance(appId)) continue;
     const owned = (citizen.inventory.electronics ?? []).find((e) => e.applianceId === appId);
     if (owned && !owned.broken) continue;
     const targetTier: ApplianceTier = citizen.traits.thriftiness > 70 || citizen.savings < 900 ? 'basic' : preferredTier;

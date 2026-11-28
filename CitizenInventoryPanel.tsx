@@ -72,16 +72,14 @@ export function CitizenInventoryPanel({ citizen, city, onUpdateCity, showFullDet
             <span className="font-semibold text-slate-200">Owned Items ({rows.length})</span>
             <span className="font-mono text-amber-300">Total {formatDelta(rows.reduce((s, r) => s + r.val, 0))}</span>
           </div>
-          {!showFullDetails ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              {SHOPPING_CATEGORIES.map((cat) => (
-                <div key={cat} className="bg-[#090d16] border border-slate-800/70 rounded px-2.5 py-1.5 flex justify-between">
-                  <span className="text-slate-400">{CATEGORY_LABELS[cat]}</span>
-                  <span className="font-mono text-amber-300">L{citizen.standards[cat]}</span>
-                </div>
-              ))}
-            </div>
-          ) : null}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            {SHOPPING_CATEGORIES.map((cat) => (
+              <div key={cat} className="bg-[#090d16] border border-slate-800/70 rounded px-2.5 py-1.5 flex justify-between gap-2">
+                <span className="text-slate-400">{CATEGORY_LABELS[cat]}</span>
+                <span className="font-mono text-amber-300">L{citizen.standards[cat]} · {STANDARD_LABELS[citizen.standards[cat]]}</span>
+              </div>
+            ))}
+          </div>
           <div className="max-h-52 overflow-y-auto divide-y divide-slate-800/60 text-xs">
             {rows.length === 0 ? (
               <div className="text-slate-500 py-6 text-center">Inventory empty.</div>
@@ -121,6 +119,16 @@ export function CitizenInventoryPanel({ citizen, city, onUpdateCity, showFullDet
         </div>
       </div>
       <CitizenElectronicsList electronics={citizen.inventory.electronics} powerCutToday={citizen.housePowerCutToday} />
+      {(() => {
+        const home = city?.housing.houses.find((h) => h.id === citizen.homeId && h.ownerId !== 'gov');
+        if (!home || !home.sharedAppliances?.length) return null;
+        return (
+          <div className="bg-[#0c1220] border border-cyan-500/30 rounded-md p-3 text-xs text-slate-300">
+            <span className="font-semibold text-cyan-300">Shared Home Appliances ({home.name}): </span>
+            <span>{home.sharedAppliances.map((a) => `${a.name} (${a.tier})`).join(', ')}</span>
+          </div>
+        );
+      })()}
     </div>
   );
 }

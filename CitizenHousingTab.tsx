@@ -1,12 +1,13 @@
-// CitizenHousingTab.tsx — Citizen Housing tab: current home scores, landlord portfolio, housing history, and evictions
+// CitizenHousingTab.tsx — Citizen Housing tab: ownership/landlord/rent/arrears/search status, scores, utilities, history, evictions
 
 import { CitizenElectricityAwarenessCard } from './CitizenElectricityAwarenessCard';
+import { CitizenHousingHistory } from './CitizenHousingHistory';
 import { CitizenHousingSatisfaction } from './CitizenHousingSatisfaction';
 import { ElectricityLedgerCard } from './ElectricityLedgerCard';
 import { formatDelta } from './formatters';
 import { getHouseholdSummary } from './householdPool';
 import { DISTRICTS, HOUSE_SPECS } from './housingCatalog';
-import { getHouseMonthlyMaintenance, getTenantMonthlyRent } from './housingScores';
+import { getHouseMonthlyMaintenance, getTenantMonthlyRent, isHouseOwner } from './housingScores';
 import type { Citizen, CityState } from './types';
 
 interface CitizenHousingTabProps {
@@ -16,9 +17,12 @@ interface CitizenHousingTabProps {
 }
 
 export function CitizenHousingTab({ citizen, city, onSelectCitizen }: CitizenHousingTabProps) {
+  const byCit = new Map(city.citizens.map((c) => [c.id, c]));
   const house = citizen.homeId ? city.housing.houses.find((h) => h.id === citizen.homeId) ?? null : null;
-  const ownedHouses = city.housing.houses.filter((h) => h.ownerId === citizen.id);
-  const roommates = (citizen.roommateIds ?? []).map((id) => city.citizens.find((c) => c.id === id)).filter((c): c is Citizen => Boolean(c));
+  const owner = house ? isHouseOwner(house, citizen.id) : false;
+  const landlord = house && house.ownerId !== 'gov' && !owner ? byCit.get(house.ownerId) ?? null : null;
+  const ownedHouses = city.housing.houses.filter((h) => isHouseOwner(h, citizen.id));
+  const roommates = (citizen.roommateIds ?? []).map((id) => byCit.get(id)).filter((c): c is Citizen => Boolean(c));
   const pool = getHouseholdSummary(citizen, city.citizens, city.housing);
   const history = [...(citizen.housingHistory ?? [])].reverse();
   const evictions = [...(citizen.evictionRecords ?? [])].reverse();
@@ -27,17 +31,33 @@ export function CitizenHousingTab({ citizen, city, onSelectCitizen }: CitizenHou
     <div className="space-y-4 text-xs">
       <section className="bg-[#0c1220] border border-slate-800/80 rounded-md p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-sm font-semibold text-slate-100">
-            {house ? `${house.name} — ${HOUSE_SPECS[house.type].label}` : 'Currently Homeless'}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-sm font-semibold text-slate-100">
+              {house ? `${house.name} — ${HOUSE_SPECS[house.type].label}` : 'Currently Homeless'}
+            </h3>
+            {house && (
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-slate-700 bg-[#090d16] text-slate-200">
+                {house.coOwnerId === citizen.id ? 'Co-Owner' : owner ? 'Homeowner' : landlord ? (
+                  <>Tenant ({onSelectCitizen ? <button type="button" onClick={() => onSelectCitizen(landlord.id)} className="text-amber-300 hover:underline cursor-pointer">{landlord.name}</button> : landlord.name})</>
+                ) : 'Gov Tenant'}
+              </span>
+            )}
+          </div>
           {house ? (
             <span className="font-mono tabular-nums text-amber-300">
-              {DISTRICTS[house.district].label} · Cond {house.condition}/100 · {house.ownerId === citizen.id ? `Maint ${formatDelta(getHouseMonthlyMaintenance(house))}/mo` : `Rent ${formatDelta(getTenantMonthlyRent(house))}/mo`}
+              {DISTRICTS[house.district].label} · Cond {house.condition}/100 · {owner ? `Maint ${formatDelta(getHouseMonthlyMaintenance(house))}/mo` : `Rent ${formatDelta(getTenantMonthlyRent(house, byCit))}/mo`}
+              {(citizen.rentArrearsMonths ?? 0) > 0 && <span className="text-rose-400 ml-2">({citizen.rentArrearsMonths}mo overdue)</span>}
             </span>
           ) : (
-            <span className="font-mono tabular-nums text-rose-400">{citizen.homelessDays ?? 0} days without shelter</span>
+            <span className="font-mono tabular-nums text-rose-400 font-semibold">Homeless ({citizen.homelessDays ?? 0}d)</span>
           )}
         </div>
+
+        {!house && (
+          <div className="text-rose-300/90">
+            Without shelter (Shelter 0 · Safety 20 · {citizen.seekingHousing ? 'Actively searching' : 'Waiting'}).
+          </div>
+        )}
 
         {house && (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -50,8 +70,15 @@ export function CitizenHousingTab({ citizen, city, onSelectCitizen }: CitizenHou
           </div>
         )}
 
+        {((citizen.houseFundBalance ?? 0) > 0 || citizen.houseFundGoal) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sky-300 font-mono text-[11px] pt-2 border-t border-slate-800/60">
+            <span>House Savings Fund{citizen.houseFundGoal ? ` (${citizen.houseFundGoal.houseName})` : ''}</span>
+            <span>{formatDelta(citizen.houseFundBalance ?? 0)}{citizen.houseFundGoal ? ` / ${formatDelta(citizen.houseFundGoal.targetPrice)}` : ''}</span>
+          </div>
+        )}
+
         {roommates.length > 0 && (
-          <div className="text-slate-400">
+          <div className="text-slate-400 pt-1 border-t border-slate-800/60">
             Roommates:{' '}
             {roommates.map((r, i) => (
               <span key={r.id}>
@@ -98,45 +125,7 @@ export function CitizenHousingTab({ citizen, city, onSelectCitizen }: CitizenHou
         </section>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <section className="bg-[#0c1220] border border-slate-800/80 rounded-md p-4 space-y-2">
-          <h3 className="font-display text-sm font-semibold text-slate-100">Housing History ({history.length})</h3>
-          {history.length === 0 ? (
-            <div className="text-slate-500">No housing moves recorded yet.</div>
-          ) : (
-            <div className="divide-y divide-slate-800/70 max-h-56 overflow-y-auto">
-              {history.map((e, i) => (
-                <div key={`${e.houseId}_${i}`} className="py-2 space-y-0.5">
-                  <div className="flex items-center justify-between text-slate-200 font-medium">
-                    <span>{e.houseName} ({e.ownership})</span>
-                    <span className="font-mono tabular-nums text-[11px] text-slate-400">{e.startDate}{e.endDate ? ` → ${e.endDate}` : ' → Present'}</span>
-                  </div>
-                  <div className="text-slate-400">{HOUSE_SPECS[e.type].label} · {DISTRICTS[e.district].label}{e.reason ? ` · ${e.reason}` : ''}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="bg-[#0c1220] border border-slate-800/80 rounded-md p-4 space-y-2">
-          <h3 className="font-display text-sm font-semibold text-slate-100">Eviction Record ({evictions.length})</h3>
-          {evictions.length === 0 ? (
-            <div className="text-slate-500">Clean rental history — 0 evictions on record.</div>
-          ) : (
-            <div className="divide-y divide-slate-800/70 max-h-56 overflow-y-auto">
-              {evictions.map((ev, i) => (
-                <div key={`${ev.houseId}_${i}`} className="py-2 space-y-0.5">
-                  <div className="flex items-center justify-between text-rose-300 font-medium">
-                    <span>{ev.houseName}</span>
-                    <span className="font-mono tabular-nums text-[11px] text-slate-400">{ev.dateLabel}</span>
-                  </div>
-                  <div className="text-slate-400">{ev.reason} (-20 future application score)</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+      <CitizenHousingHistory history={history} evictions={evictions} />
     </div>
   );
 }

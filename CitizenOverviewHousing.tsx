@@ -2,7 +2,7 @@
 
 import { formatDelta } from './formatters';
 import { DISTRICTS, HOUSE_SPECS } from './housingCatalog';
-import { getHouseMonthlyMaintenance, getTenantMonthlyRent } from './housingScores';
+import { getHouseMonthlyMaintenance, getTenantMonthlyRent, isHouseOwner } from './housingScores';
 import type { Citizen, CityState } from './types';
 
 interface CitizenOverviewHousingProps {
@@ -13,7 +13,8 @@ interface CitizenOverviewHousingProps {
 
 export function CitizenOverviewHousing({ citizen, city, onSelectCitizen }: CitizenOverviewHousingProps) {
   const house = citizen.homeId ? city.housing.houses.find((h) => h.id === citizen.homeId) ?? null : null;
-  const landlord = house && house.ownerId !== 'gov' && house.ownerId !== citizen.id
+  const owner = house ? isHouseOwner(house, citizen.id) : false;
+  const landlord = house && house.ownerId !== 'gov' && !owner
     ? city.citizens.find((c) => c.id === house.ownerId) ?? null
     : null;
   const roommates = (citizen.roommateIds ?? [])
@@ -26,7 +27,7 @@ export function CitizenOverviewHousing({ citizen, city, onSelectCitizen }: Citiz
         <span className="font-semibold text-slate-200">Housing Status</span>
         {house ? (
           <span className="font-mono tabular-nums text-slate-300">
-            {house.ownerId === citizen.id ? 'Homeowner' : landlord ? `Tenant (${landlord.name})` : 'Gov Tenant'}
+            {house.coOwnerId === citizen.id ? 'Co-Owner' : owner ? 'Homeowner' : landlord ? `Tenant (${landlord.name})` : 'Gov Tenant'}
           </span>
         ) : (
           <span className="font-mono text-rose-400 font-semibold">Homeless ({citizen.homelessDays ?? 0}d)</span>
@@ -39,7 +40,7 @@ export function CitizenOverviewHousing({ citizen, city, onSelectCitizen }: Citiz
             <strong className="text-slate-100 font-medium">{house.name}</strong> · {HOUSE_SPECS[house.type].label} · {DISTRICTS[house.district].label} · Cond {house.condition}/100
           </span>
           <span className="font-mono tabular-nums text-amber-300">
-            {house.ownerId === citizen.id
+            {owner
               ? `Maint ${formatDelta(getHouseMonthlyMaintenance(house))}/mo`
               : `Rent ${formatDelta(getTenantMonthlyRent(house))}/mo`}
             {(citizen.rentArrearsMonths ?? 0) > 0 && (
@@ -50,6 +51,13 @@ export function CitizenOverviewHousing({ citizen, city, onSelectCitizen }: Citiz
       ) : (
         <div className="text-rose-300/90">
           Without shelter (Shelter 0 · Safety 20 · {citizen.seekingHousing ? 'Actively searching' : 'Waiting'}).
+        </div>
+      )}
+
+      {((citizen.houseFundBalance ?? 0) > 0 || citizen.houseFundGoal) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sky-300 font-mono text-[11px] pt-1 border-t border-slate-800/60">
+          <span>House Savings Fund{citizen.houseFundGoal ? ` (${citizen.houseFundGoal.houseName})` : ''}</span>
+          <span>{formatDelta(citizen.houseFundBalance ?? 0)}{citizen.houseFundGoal ? ` / ${formatDelta(citizen.houseFundGoal.targetPrice)}` : ''}</span>
         </div>
       )}
 

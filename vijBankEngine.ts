@@ -11,6 +11,7 @@ import { applyCitizenDebtCoping } from './vijBankConsequences';
 import { syncCitizenDebtMetrics } from './vijBankCredit';
 import { stepVijBankPersonalityDrift } from './vijBankPersonality';
 import { collectMonthlyLoanInstalments } from './vijBankRepayment';
+import { stepPendingInheritedDebtsDaily } from './pendingInheritedDebt';
 import { ensureCitizenDebtProfile } from './vijBankSetup';
 import type { VijBankState } from './vijBankTypes';
 
@@ -25,6 +26,7 @@ export function stepVijBankDaily(params: {
   events: CityEvent[];
 }): void {
   const { bank, vijCapital, citizens, housing, sharity, clock, dateLabel, events } = params;
+  stepPendingInheritedDebtsDaily({ bank, vijCapital, citizens, housing, clock, dateLabel, events });
   // Emergency mid-month coping and urgent food/water micro-borrowing
   for (const c of citizens) {
     if (!c.alive) continue;

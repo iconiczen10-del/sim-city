@@ -15,6 +15,7 @@ import type { ElectricityState } from './electricityTypes';
 import { makeCityEvent, type SimClock } from './eventFactory';
 import { formatDelta, formatMonthYear } from './formatters';
 import { getGJAssessorInfo } from './gjStaffEngine';
+import { withdrawHouseFundForEmergency } from './housingFund';
 import type { HousingState } from './housingTypes';
 import { recordSimEvent } from './recordsStore';
 import type { SharityState } from './sharityTypes';
@@ -72,6 +73,9 @@ export function processElectricityMonthEnd(params: {
     const paidByCitizen = new Map<string, number>();
     for (const c of occ) {
       const share = applied.shares.get(c.id) ?? 0;
+      if (share > 0 && c.savings < share + 15 && (c.houseFundBalance ?? 0) > 0) {
+        withdrawHouseFundForEmergency(c, share + 20 - c.savings, `${h.name} electricity bill shortfall`, false, clock, dateLabel);
+      }
       const p = collectPayment(c, share, clock, dateLabel, `${h.name} electric bill`);
       paidByCitizen.set(c.id, p);
       housePaid += p;

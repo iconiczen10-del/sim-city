@@ -2,7 +2,7 @@
 
 import { clamp } from './economy';
 import { DISTRICTS, DISTRICT_ORDER, HOUSE_SPECS } from './housingCatalog';
-import { getTenantMonthlyRent } from './housingScores';
+import { getTenantMonthlyRent, isHouseOwner } from './housingScores';
 import type { CitizenHousingPreferences, DistrictId, House, HousingSatisfactionBreakdown, RoommateTolerance } from './housingTypes';
 import { simPick } from './rng';
 import { getAffinity } from './sharityAffinity';
@@ -46,9 +46,9 @@ export function computeHousingSatisfaction(
   }
   const prefs = c.housingPrefs ?? seedHousingPreferences(c);
   const netPay = Math.max(1, c.lastGrossPay - c.lastTax + (c.lastRentalIncome ?? 0));
-  const monthlyOut = house.ownerId === c.id ? 0 : Math.round(getTenantMonthlyRent(house) * (c.friendRentDiscount ?? 1));
+  const monthlyOut = isHouseOwner(house, c.id) ? 0 : Math.round(getTenantMonthlyRent(house) * (c.friendRentDiscount ?? 1));
   const rentRatio = monthlyOut / netPay;
-  const affordability = house.ownerId === c.id
+  const affordability = isHouseOwner(house, c.id)
     ? 95
     : clamp(100 - Math.max(0, (rentRatio - prefs.maxRentRatio * 0.7) / Math.max(0.15, prefs.maxRentRatio * 0.8)) * 85, 5, 100);
 

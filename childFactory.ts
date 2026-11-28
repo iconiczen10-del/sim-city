@@ -121,7 +121,7 @@ export function buildBornChildCitizen(params: {
   seedCitizenElectronics(child);
   child.housingPrefs = seedHousingPreferences(child);
   evaluateSurvivalLadder(child);
-  child.stress = Math.round(buildStressFactors(child).targetStress * 10) / 10;
+  child.stress = Math.round(buildStressFactors(child, [p1, p2]).targetStress * 10) / 10;
   child.mood = Math.round(buildMoodFactors(child, 0, false, city.mart.reputation).targetMood * 10) / 10;
   return child;
 }

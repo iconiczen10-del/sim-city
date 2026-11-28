@@ -27,10 +27,14 @@ export function stepYouthAndAge25Monthly(city: CityState, clock: SimClock, dateL
   let treasuryDelta = 0;
 
   for (const child of city.citizens) {
-    if (!child.alive || child.youngAdultPhase !== 'dependent_youth') continue;
+    if (!child.alive || child.orphanIndependent || child.youngAdultPhase !== 'dependent_youth') continue;
     const parents = (child.parentIds ?? []).map((id) => byId.get(id)).filter((p): p is Citizen => Boolean(p && p.alive));
-    const guardian = child.guardianId && child.guardianId !== 'treasury' ? byId.get(child.guardianId) : undefined;
-    const supporters = parents.length > 0 ? parents : (guardian && guardian.alive ? [guardian] : []);
+    const spouseCaregiver = (child.parentIds ?? [])
+      .map((pid) => byId.get(pid)?.relationship?.partnerId)
+      .filter((sid): sid is string => Boolean(sid))
+      .map((sid) => byId.get(sid))
+      .find((s): s is Citizen => Boolean(s && s.alive));
+    const supporters = parents.length > 0 ? parents : (spouseCaregiver ? [spouseCaregiver] : []);
     const bond = child.parentBond ?? { love: 70, financialTension: 15, independenceTension: 15, gratitude: 60 };
     child.parentBond = bond;
 

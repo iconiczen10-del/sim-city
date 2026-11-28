@@ -10,7 +10,7 @@ import { ensureFamilyState, extractSurname, makeTreeNodeFromCitizen } from './fa
 import { formatDelta } from './formatters';
 import { moveCitizenToHouse } from './housingEviction';
 import { syncCitizenHousingLinks } from './housingScores';
-import { placeOrphanWithGuardianOrTreasury } from './orphanCare';
+import { makeOrphanAdultImmediately } from './orphanCare';
 import { recordSimEvent } from './recordsStore';
 import { adjustAffinity } from './sharityAffinity';
 import { buildCitizenBio } from './sharityBios';
@@ -44,7 +44,7 @@ export function processDuePregnanciesDaily(city: CityState, clock: SimClock, dat
 
     if (isOrphan) {
       addCitizenMemory(child, clock, dateLabel, 'orphan', `Arrived at age 22 as an orphan after losing both ${p1.name} and ${p2.name}.`, -45);
-      appendLifeLog(child, clock.totalDays, dateLabel, 'mood', `Arrived at age 22 as an orphan; placed under guardianship until 25.`);
+      appendLifeLog(child, clock.totalDays, dateLabel, 'mood', `Arrived at age 22 as an orphan; became an independent adult immediately.`);
     } else {
       appendLifeLog(child, clock.totalDays, dateLabel, 'mood', `Joined the ${extractSurname(p1.name)} household at age 22 with ${formatDelta(child.savings)}.`);
       for (const par of [p1, p2]) {
@@ -56,7 +56,7 @@ export function processDuePregnanciesDaily(city: CityState, clock: SimClock, dat
     p2.childrenIds = [...(p2.childrenIds ?? []), child.id];
     city.citizens.push(child);
     byId.set(child.id, child);
-    if (isOrphan) placeOrphanWithGuardianOrTreasury(child, city, clock, dateLabel, events);
+    if (isOrphan) makeOrphanAdultImmediately({ orphan: child, deceasedHomeId: p1.homeId ?? p2.homeId, city, clock, dateLabel, events });
     else if (livingParent) handleFamilyHousingOnBirth({ livingParent, otherParent: p1.id === livingParent.id ? p2 : p1, child, city, clock, dateLabel, events, moveFn: moveCitizenToHouse });
     fam.nodes[child.id] = makeTreeNodeFromCitizen(child, child.familyId!, child.generation!);
     for (const pid of [p1.id, p2.id]) if (fam.nodes[pid]) fam.nodes[pid].childrenIds.push(child.id);

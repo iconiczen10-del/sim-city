@@ -39,7 +39,10 @@ export type MemoryKind =
   | 'debt_stress'
   | 'loan_default'
   | 'inherited_debt'
-  | 'outer_water';
+  | 'outer_water'
+  | 'parent_gift'
+  | 'parent_refusal'
+  | 'house_maint';
 
 export interface CitizenMemory {
   id: string;

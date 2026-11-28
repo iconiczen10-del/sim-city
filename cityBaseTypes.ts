@@ -39,7 +39,7 @@ export type EventCategory =
   | 'tariff-change' | 'appliance-buy' | 'appliance-broke'
   | 'birthday' | 'retired' | 'courtship' | 'marriage' | 'breakup' | 'pregnancy'
   | 'child-birth' | 'child-adult' | 'family-achievement' | 'subsidy'
-  | 'loan' | 'debt-default' | 'inheritance';
+  | 'loan' | 'debt-default' | 'inheritance' | 'house-maint';
 
 export interface CitizenTraits {
   ambition: number;

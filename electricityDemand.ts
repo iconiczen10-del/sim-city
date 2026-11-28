@@ -103,7 +103,7 @@ export function stepElectricityDailyDemand(params: {
     npcMod *= isWeekend ? 1.1 : 0.96;
 
     const occFactor = 1.0 + Math.max(0, occ.length - 1) * 0.16;
-    const elecLoad = computeElectronicsDraw(occ, season);
+    const elecLoad = computeElectronicsDraw(occ, season, h);
     const spikeExtra = maybeStepSpikes(ledger, h.id, h.name, occ.length, clock, dateLabel, true);
     const noise = simRandFloat(0.92, 1.08);
     const units = Math.round(

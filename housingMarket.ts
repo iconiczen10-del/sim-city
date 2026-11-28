@@ -9,7 +9,7 @@ import { evaluateCitizenHousingDecisions, getMoveCost } from './housingDecisions
 import { moveCitizenToHouse } from './housingEviction';
 import { HOME_TYPE_ORDER } from './housingPreferences';
 import { canJoinAsRoommate, tryAskFriendForShelter } from './housingRoommates';
-import { getTenantMonthlyRent } from './housingScores';
+import { getTenantMonthlyRent, isHouseOwner } from './housingScores';
 import type { House, HousingState } from './housingTypes';
 import { getAffinity } from './sharityAffinity';
 import type { SharityState } from './sharityTypes';
@@ -71,7 +71,7 @@ export function stepHousingMarketDaily(params: {
   for (const c of searchers) {
     const curHouse = c.homeId ? byHouse.get(c.homeId) : undefined;
     const netPay = Math.max(0, c.lastGrossPay - c.lastTax + (c.lastRentalIncome ?? 0));
-    const vacs = housing.houses.filter((h) => !h.condemned && !h.maintenanceUntilDay && h.id !== c.homeId && h.occupantIds.length < h.capacity && h.ownerId !== c.id);
+    const vacs = housing.houses.filter((h) => !h.condemned && !h.maintenanceUntilDay && h.id !== c.homeId && h.occupantIds.length < h.capacity && !isHouseOwner(h, c.id));
     const ranked = vacs
       .filter((h) => canJoinAsRoommate(c, h, h.occupantIds.map((id) => byCit.get(id)!).filter(Boolean), sharity))
       .map((h) => ({ house: h, score: scoreVacancyForCitizen(c, h, citizens, sharity) }))

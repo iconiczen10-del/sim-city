@@ -7,9 +7,10 @@ import { clamp } from './economy';
 import { makeCityEvent, type SimClock } from './eventFactory';
 import { formatDelta, formatMonthYear } from './formatters';
 import { evictCitizenFromHouse } from './housingEviction';
+import { processOwnerHouseMaintenanceMonthEnd } from './housingMaintenance';
 import { stepMonthlyMarketDynamics } from './housingMarketDynamics';
 import { stepMonthlyRoommateConflicts } from './housingRoommates';
-import { computeHouseScores, getHouseMonthlyMaintenance, getTenantMonthlyRent, syncCitizenHousingLinks } from './housingScores';
+import { computeHouseScores, getHouseMonthlyMaintenance, getTenantMonthlyRent, isHouseOwner, syncCitizenHousingLinks } from './housingScores';
 import type { HousingState } from './housingTypes';
 import { simRandInt } from './rng';
 import type { SharityState } from './sharityTypes';
@@ -43,28 +44,29 @@ export function processHousingMonthEnd(params: {
 
   for (const h of housing.houses) {
     if (h.condemned) continue;
-    const maintCost = getHouseMonthlyMaintenance(h);
-    let paidMaint = false;
-    let ownerLabel = 'Government';
-    if (h.ownerId === 'gov') {
-      if (treasury >= maintCost) { treasury = Math.round((treasury - maintCost) * 100) / 100; paidMaint = true; }
-    } else {
-      const owner = byCit.get(h.ownerId);
+    if (h.ownerId !== 'gov') {
+      let owner = byCit.get(h.ownerId);
+      if ((!owner || !owner.alive) && h.coOwnerId) {
+        const co = byCit.get(h.coOwnerId);
+        if (co && co.alive) { h.ownerId = co.id; h.coOwnerId = null; owner = co; }
+      }
       if (owner && owner.alive) {
-        ownerLabel = owner.name;
-        if (owner.savings >= maintCost) {
-          owner.savings = Math.round((owner.savings - maintCost) * 100) / 100;
-          paidMaint = true;
-          appendLedgerEntry(owner, clock.totalDays, dateLabel, 'expense', 'Housing Maint', `Maintained ${h.name}`, maintCost);
-        }
-      } else { h.ownerId = 'gov'; h.forSale = h.type !== 'shared_room'; }
+        const res = processOwnerHouseMaintenanceMonthEnd({ house: h, owner, byCit, sharity, treasury, clock, dateLabel, events });
+        treasury = res.treasury;
+      } else {
+        h.ownerId = 'gov'; h.coOwnerId = null; h.forSale = h.type !== 'shared_room';
+      }
+    } else {
+      const maintCost = getHouseMonthlyMaintenance(h);
+      let paidMaint = false;
+      if (treasury >= maintCost) { treasury = Math.round((treasury - maintCost) * 100) / 100; paidMaint = true; }
+      const drop = paidMaint ? (simRandInt(0, 1) === 0 ? 0 : 1) : simRandInt(1, 2);
+      const prevCond = h.condition;
+      h.condition = Math.max(0, h.condition - drop);
+      h.lastMaintenancePaid = paidMaint ? maintCost : 0;
+      h.maintenanceHistory = [{ day: clock.totalDays, dateLabel, cost: paidMaint ? maintCost : 0, ownerLabel: 'Government', deltaCondition: h.condition - prevCond }, ...h.maintenanceHistory].slice(0, 24);
+      h.conditionHistory = [...h.conditionHistory.slice(-59), { day: clock.totalDays, label: formatMonthYear(clock.month, clock.year), condition: h.condition }];
     }
-    const drop = paidMaint ? (simRandInt(0, 1) === 0 ? 0 : 1) : simRandInt(1, 2);
-    const prevCond = h.condition;
-    h.condition = Math.max(0, h.condition - drop);
-    h.lastMaintenancePaid = paidMaint ? maintCost : 0;
-    h.maintenanceHistory = [{ day: clock.totalDays, dateLabel, cost: paidMaint ? maintCost : 0, ownerLabel, deltaCondition: h.condition - prevCond }, ...h.maintenanceHistory].slice(0, 24);
-    h.conditionHistory = [...h.conditionHistory.slice(-59), { day: clock.totalDays, label: formatMonthYear(clock.month, clock.year), condition: h.condition }];
     if (h.condition <= 0) {
       h.condemned = true;
       for (const occId of [...h.occupantIds]) {
@@ -82,7 +84,7 @@ export function processHousingMonthEnd(params: {
     const baseTenant = getTenantMonthlyRent(h, byCit);
     for (const occId of [...h.occupantIds]) {
       const c = byCit.get(occId);
-      if (!c || !c.alive || h.ownerId === c.id || c.youngAdultPhase === 'dependent_youth') continue;
+      if (!c || !c.alive || isHouseOwner(h, c.id) || (c.youngAdultPhase === 'dependent_youth' && !c.orphanIndependent)) continue;
       const perTenant = Math.round(baseTenant * (c.friendRentDiscount ?? 1));
       if (perTenant === 0) continue;
       const payable = Math.max(0, c.savings - 25);

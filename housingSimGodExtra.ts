@@ -70,6 +70,7 @@ export function simGodForceSellBack(city: CityState, houseId: string): CityState
   }
   next.treasury = Math.round((next.treasury - payout) * 100) / 100;
   h.ownerId = 'gov';
+  h.coOwnerId = null;
   h.forSale = h.type !== 'shared_room' && !h.condemned;
   next.housing.transactions.unshift({ id: `htx_sgsell_${clock.totalDays}_${h.id}`, day: clock.totalDays, dateLabel, kind: 'sold', citizenId: owner?.id ?? '', citizenName: owner?.name ?? 'Owner', houseId: h.id, houseName: h.name, amount: payout, note: 'Forced sale back to government' });
   syncCitizenHousingLinks(next.citizens, next.housing.houses, next.sharity);

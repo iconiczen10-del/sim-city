@@ -1,7 +1,8 @@
 // App.tsx — Root Vij simulator controller with Web Worker clock, mobile/PC adaptive layouts, and Board UI
 
 import { useEffect, useMemo, useState } from 'react';
-import { CitizenProfileModal } from './CitizenProfileModal';
+import { type CitizenFilterState, DEFAULT_CITIZEN_FILTERS } from './citizenFilters';
+import { CitizenProfileModal, type ProfileTab } from './CitizenProfileModal';
 import { CitizensView } from './CitizensView';
 import { CompaniesView } from './CompaniesView';
 import { ConfirmModal } from './ConfirmModal';
@@ -28,7 +29,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [settingsSubPage, setSettingsSubPage] = useState<MobileSettingsSubPage>('menu');
   const [selectedCitizenId, setSelectedCitizenId] = useState<string | null>(null);
-  const [selectedCitizenTab, setSelectedCitizenTab] = useState<'overview' | 'housing'>('overview');
+  const [selectedCitizenTab, setSelectedCitizenTab] = useState<ProfileTab>('overview');
+  const [citizenFilters, setCitizenFilters] = useState<CitizenFilterState>(DEFAULT_CITIZEN_FILTERS);
   const [selectedSharityProfileId, setSelectedSharityProfileId] = useState<string | null>(null);
   const [highlightedSharityPostId, setHighlightedSharityPostId] = useState<string | null>(null);
   const [showNewCityConfirm, setShowNewCityConfirm] = useState(false);
@@ -103,7 +105,7 @@ export default function App() {
         <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 pb-24 sm:p-6">
           <div className="mx-auto w-full max-w-[1200px] min-w-0">
             {effectiveTab === 'overview' && <OverviewView city={city} isPhone={isPhone} onOpenEvents={() => { if (isPhone) { setSettingsSubPage('events'); setActiveTab('settings'); } else setActiveTab('events'); }} onOpenCompanies={() => setActiveTab('companies')} onSelectCitizen={setSelectedCitizenId} />}
-            {effectiveTab === 'citizens' && <CitizensView city={city} isPhone={isPhone} onUpdateCity={(u) => updateCity(typeof u === 'function' ? u : () => u)} onSelectCitizen={setSelectedCitizenId} />}
+            {effectiveTab === 'citizens' && <CitizensView city={city} isPhone={isPhone} filters={citizenFilters} onChangeFilters={setCitizenFilters} onUpdateCity={(u) => updateCity(typeof u === 'function' ? u : () => u)} onSelectCitizen={setSelectedCitizenId} />}
             {effectiveTab === 'housing' && <HousingView city={city} onUpdateCity={(u) => updateCity(typeof u === 'function' ? u : () => u)} onSelectCitizen={(id, t = 'overview') => { setSelectedCitizenTab(t); setSelectedCitizenId(id); }} />}
             {effectiveTab === 'companies' && <CompaniesView city={city} isPhone={isPhone} meetings={meetings} onMarkMeetingRead={markMeetingRead} onSelectCitizen={setSelectedCitizenId} onUpdateCity={(u) => updateCity(typeof u === 'function' ? u : () => u)} />}
             {effectiveTab === 'jobs' && <JobMarketView city={city} onSelectCitizen={setSelectedCitizenId} />}

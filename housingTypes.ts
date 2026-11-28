@@ -2,6 +2,7 @@
 
 import type { HomeType } from './cityBaseTypes';
 import type { ElectricLedger, HouseUsageProfile } from './electricityTypes';
+import type { OwnedAppliance } from './electronicsTypes';
 import type {
   CitizenHousingPreferences, DistrictId, DistrictMarketMetric, HouseStatus,
   HousingSatisfactionBreakdown, OwnershipType, RoommateTolerance, TypePricePoint,
@@ -35,6 +36,8 @@ export interface HouseMaintenanceEntry {
   cost: number;
   ownerLabel: string;
   deltaCondition: number;
+  actionLabel?: string;
+  reason?: string;
 }
 
 export interface HouseEvictionEntry {
@@ -75,6 +78,11 @@ export interface House {
   evictionHistory: HouseEvictionEntry[];
   conditionHistory: HouseConditionPoint[];
   lastMaintenancePaid: number;
+  coOwnerId?: string | null;
+  sharedAppliances?: OwnedAppliance[];
+  comfortBonus?: number;
+  neglectRiskUntilDay?: number;
+  roomRentalBonusMonths?: number;
   usageProfile?: HouseUsageProfile;
   electricLedger?: ElectricLedger;
 }

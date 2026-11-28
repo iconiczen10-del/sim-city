@@ -82,7 +82,7 @@ export function stepConceptionAndPregnancyDaily(city: CityState, clock: SimClock
     const combinedSav = (c1?.alive ? c1.savings : 0) + (c2?.alive ? c2.savings : 0);
     for (const p of [c1, c2]) {
       if (!p || !p.alive) continue;
-      if (p.roleLevel === 'Unemployed' && p.age >= 25) p.jobHunting = true;
+      if (p.roleLevel === 'Unemployed' && (p.age >= 25 || p.orphanIndependent)) p.jobHunting = true;
       if (combinedSav < 5000) p.stress = Math.round(clamp(p.stress + 1.2, 0, 100) * 10) / 10;
       if (p.housingPrefs && (p.housingPrefs.preferredType === 'shared_room' || p.housingPrefs.preferredType === 'small_flat')) {
         p.housingPrefs.preferredType = 'apartment';

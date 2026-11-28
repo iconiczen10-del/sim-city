@@ -7,6 +7,14 @@ export const APPLIANCE_IDS: ApplianceId[] = [
   'phone', 'fan', 'fridge', 'cooker', 'heater', 'television', 'washing_machine', 'laptop', 'lamp',
 ];
 
+export const SHARED_APPLIANCE_IDS: ApplianceId[] = [
+  'fridge', 'cooker', 'heater', 'fan', 'lamp', 'television', 'washing_machine',
+];
+
+export function isSharedHouseholdAppliance(id: ApplianceId): boolean {
+  return id !== 'phone' && id !== 'laptop';
+}
+
 export const APPLIANCE_TIERS: ApplianceTier[] = ['basic', 'mid', 'premium'];
 
 export const APPLIANCE_CATALOG: Record<ApplianceId, ApplianceSpec> = {

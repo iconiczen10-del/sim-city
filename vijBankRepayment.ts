@@ -61,7 +61,7 @@ export function collectMonthlyLoanInstalments(params: {
   }
 
   for (const loan of bank.loans) {
-    if (loan.status !== 'active' && loan.status !== 'restructured') continue;
+    if (loan.pendingTransfer || (loan.status !== 'active' && loan.status !== 'restructured')) continue;
     const borrower = byId.get(loan.borrowerId);
     if (!borrower || !borrower.alive) continue;
 

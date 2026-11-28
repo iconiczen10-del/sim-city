@@ -10,7 +10,7 @@ function r1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-export function buildStressFactors(citizen: Citizen): {
+export function buildStressFactors(citizen: Citizen, allCitizens?: Citizen[]): {
   targetStress: number;
   factors: SignedFactor[];
 } {
@@ -31,12 +31,20 @@ export function buildStressFactors(citizen: Citizen): {
   if (citizen.health < 50) factors.push({ label: 'Poor Health / Illness', value: 16 });
   else if (citizen.health < 75) factors.push({ label: 'Health Strain', value: 7 });
 
-  if (monthsSaved < 0.25) factors.push({ label: 'Critically Low Savings', value: 18 });
-  else if (monthsSaved < 1) factors.push({ label: 'Thin Savings Cushion', value: 9 });
-  else if (monthsSaved >= 3) factors.push({ label: 'Financial Security', value: -7 });
+  const hasLivingParent = citizen.youngAdultPhase === 'dependent_youth' && (
+    allCitizens
+      ? (citizen.parentIds ?? []).some((id) => allCitizens.some((p) => p.id === id && p.alive))
+      : (citizen.parentIds ?? []).length > 0 && !citizen.orphanIndependent
+  );
 
-  if (citizen.roleLevel === 'Unemployed') {
-    factors.push({ label: 'Unemployment Worry', value: 10 });
+  if (!hasLivingParent) {
+    if (monthsSaved < 0.25) factors.push({ label: 'Critically Low Savings', value: 18 });
+    else if (monthsSaved < 1) factors.push({ label: 'Thin Savings Cushion', value: 9 });
+    else if (monthsSaved >= 3) factors.push({ label: 'Financial Security', value: -7 });
+
+    if (citizen.roleLevel === 'Unemployed') {
+      factors.push({ label: 'Unemployment Worry', value: 10 });
+    }
   }
 
   const memStress = clamp(mem.negWeight * 0.14, 0, 24);
@@ -74,7 +82,8 @@ export function buildStressFactors(citizen: Citizen): {
 
 export function stepDailyStress(
   citizen: Citizen,
-  immediateShock = 0
+  immediateShock = 0,
+  allCitizens?: Citizen[]
 ): { stress: number; breakdown: SignedFactor[] } {
   const goodDayBoost = citizen.mood >= 62 ? 0.85 : 1;
   if (Array.isArray(citizen.sharityStressLines)) {
@@ -82,7 +91,7 @@ export function stepDailyStress(
       .map((l) => ({ ...l, value: r1(l.value * l.decayRate * (l.value > 0 ? goodDayBoost : 1)) }))
       .filter((l) => Math.abs(l.value) >= 0.25);
   }
-  const { targetStress, factors } = buildStressFactors(citizen);
+  const { targetStress, factors } = buildStressFactors(citizen, allCitizens);
   const resRecover = 1 + (citizen.traits.resilience - 50) * 0.004;
   const driftRate = targetStress > citizen.stress ? 0.22 / resRecover : 0.12 * resRecover;
   const nextStress = r1(clamp(citizen.stress + (targetStress - citizen.stress) * driftRate + immediateShock, 0, 100));

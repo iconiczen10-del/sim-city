@@ -1,5 +1,4 @@
 // cityMigration.ts — Validate, migrate, and backfill persisted city state
-import { assignArchetypeProfile } from './chatArchetypes';
 import { createInitialBoardState } from './boardSeats';
 import { createEmptyChatGroupState } from './chatGroups';
 import { createSeedEmotions } from './citizenEmotions';
@@ -7,6 +6,7 @@ import { createSeedHealthProfile } from './citizenHealthSystem';
 import { createSeedNeeds } from './citizenNeeds';
 import { evaluateSurvivalLadder } from './citizenSurvivalEngine';
 import { backfillTraits18 } from './citizenTraits';
+import { backfillEmployeeGroup, backfillOwnedHousesSharedAppliances } from './cityMigrationHelpers';
 import { createInitialCompanies } from './companySetup';
 import type { Company } from './companyTypes';
 import { APP_VERSION } from './constants';
@@ -105,6 +105,7 @@ export function validateAndMigrateCity(raw: unknown): CityState | null {
     c.housingSatisfaction = computeHousingSatisfaction(c, c.homeId ? byHouse.get(c.homeId) : undefined, sharity);
   }
   syncCitizenHousingLinks(citizens, housing.houses, sharity);
+  backfillOwnedHousesSharedAppliances(citizens, housing.houses);
   ensureMartElectronics(parsed.mart!);
   ensureOuterCityWater(parsed.mart!);
   if (housing.houses.some((h) => !h.usageProfile || !h.electricLedger)) seedHousingElectricity(housing, citizens);
@@ -132,14 +133,4 @@ export function validateAndMigrateCity(raw: unknown): CityState | null {
   ensureFamilyState(migrated);
   ensureVijBankState(migrated);
   return migrated;
-}
-
-function backfillEmployeeGroup(group: CityState['chatGroups']['vijindustries'], citizens: CityState['citizens'], companies: CityState['companies'], totalDays: number): void {
-  const employees = citizens.filter((citizen) => citizen.alive && citizen.employerId === 'vijindustries' && citizen.roleLevel !== 'Unemployed');
-  group.memberIds = employees.map((citizen) => citizen.id);
-  group.membersEverJoined = [...group.memberIds];
-  group.archetypeProfiles = Object.fromEntries(employees.map((citizen) => [citizen.id, assignArchetypeProfile(citizen)]));
-  group.lastKnownCeoId = companies.find((company) => company.id === 'vijindustries')?.ceoId ?? null;
-  group.spamUncleId = employees.find((citizen) => citizen.age >= 45 && citizen.traits.discipline > 55 && citizen.traits.ambition < 60)?.id ?? null;
-  group.seedMessagesEmitted = totalDays > 4;
 }

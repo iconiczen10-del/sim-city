@@ -4,9 +4,9 @@ import { recordConsequentialDecision } from './citizenDecisionOutcomes';
 import { appendLifeLog } from './citizenLedger';
 import type { SimClock } from './eventFactory';
 import { makeCityEvent } from './eventFactory';
-import { tryBuyBiggerHouseWithLoan } from './familyHousingLoan';
 import { formatDelta } from './formatters';
 import { getMoveCost } from './housingDecisions';
+import { getTotalBuyCash, spendHouseFundsCashOnly } from './housingJointBuy';
 import { computeLandlordRent, syncCitizenHousingLinks } from './housingScores';
 import type { House, HousingState } from './housingTypes';
 import { recordSimEvent } from './recordsStore';
@@ -90,30 +90,26 @@ export function handleFamilyHousingOnBirth(params: {
     .map((h) => {
       const mCost = getMoveCost(curHouse, h);
       const rentOk = livingParent.savings >= h.rentPrice + mCost && h.rentPrice <= Math.max(netPay * 0.55, livingParent.savings * 0.3);
-      const buyCashOk = Boolean(h.forSale && h.buyPrice !== null && h.ownerId === 'gov' && livingParent.savings >= h.buyPrice * 1.12 + mCost);
-      const vijCap = city.companies.find((co) => co.id === 'vijcapital');
-      const buyLoanCand = Boolean(h.forSale && h.buyPrice !== null && h.ownerId === 'gov' && city.bank && vijCap && !vijCap.bankrupt && livingParent.savings >= h.buyPrice * 0.15 + mCost);
+      const buyCashOk = Boolean(h.forSale && h.buyPrice !== null && h.ownerId === 'gov' && getTotalBuyCash(livingParent) >= h.buyPrice * 1.05 + mCost);
       const distBonus = livingParent.housingPrefs?.preferredDistrict === h.district ? 14 : 4;
       const traitFit = (livingParent.traits.ambition + livingParent.traits.pride - livingParent.traits.thriftiness) * 0.12;
-      const affordScore = buyCashOk ? 36 : rentOk ? 30 : buyLoanCand ? 20 : -80;
+      const affordScore = buyCashOk ? 36 : rentOk ? 30 : -80;
       const score = Math.round(affordScore + distBonus + h.scores.safety * 0.18 + h.scores.comfort * 0.15 + traitFit + simRandFloat(-4, 4));
-      return { h, score, mCost, rentOk, buyCashOk, buyLoanCand };
+      return { h, score, mCost, rentOk, buyCashOk };
     })
-    .filter((x) => x.rentOk || x.buyCashOk || x.buyLoanCand)
+    .filter((x) => x.rentOk || x.buyCashOk)
     .sort((a, b) => b.score - a.score);
 
   for (const cand of candidates) {
-    let acquiredMode: 'rent' | 'buy_cash' | 'buy_loan' | null = null;
+    let acquiredMode: 'rent' | 'buy_cash' | null = null;
     if (cand.buyCashOk && cand.h.buyPrice !== null) {
-      livingParent.savings = Math.round((livingParent.savings - cand.h.buyPrice) * 100) / 100;
+      spendHouseFundsCashOnly(livingParent, cand.h.buyPrice);
       city.treasury = Math.round((city.treasury + cand.h.buyPrice) * 100) / 100;
-      cand.h.ownerId = livingParent.id; cand.h.originalBuyPrice = cand.h.buyPrice; cand.h.forSale = false;
+      cand.h.ownerId = livingParent.id; cand.h.coOwnerId = null; cand.h.originalBuyPrice = cand.h.buyPrice; cand.h.forSale = false;
       cand.h.rentPrice = computeLandlordRent(cand.h.baseRent, livingParent);
       acquiredMode = 'buy_cash';
     } else if (cand.rentOk) {
       acquiredMode = 'rent';
-    } else if (cand.buyLoanCand && tryBuyBiggerHouseWithLoan({ buyer: livingParent, house: cand.h, moveCost: cand.mCost, city, clock, dateLabel, events })) {
-      acquiredMode = 'buy_loan';
     }
     if (!acquiredMode) continue;
 

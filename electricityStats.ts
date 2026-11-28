@@ -3,23 +3,30 @@
 import type { Company } from './companyTypes';
 import type { getSeasonFromMonth } from './electricityCatalog';
 import type { ElectricityState } from './electricityTypes';
-import { APPLIANCE_CATALOG } from './electronicsCatalog';
-import type { DistrictId, HousingState } from './housingTypes';
+import { APPLIANCE_CATALOG, isSharedHouseholdAppliance } from './electronicsCatalog';
+import type { OwnedAppliance } from './electronicsTypes';
+import type { DistrictId, House, HousingState } from './housingTypes';
 import type { Citizen } from './types';
 
-export function computeElectronicsDraw(occupants: Citizen[], season: ReturnType<typeof getSeasonFromMonth>): number {
+function drawForItem(item: OwnedAppliance, season: ReturnType<typeof getSeasonFromMonth>): number {
+  const spec = APPLIANCE_CATALOG[item.applianceId];
+  if (!spec) return 0;
+  if (item.broken) return item.applianceId === 'lamp' ? 0.8 : 0;
+  if (item.applianceId === 'fan' && season !== 'Summer' && season !== 'Spring') return 0;
+  if (item.applianceId === 'heater' && season !== 'Winter') return 0;
+  return spec.baseDailyUnits[item.tier];
+}
+
+export function computeElectronicsDraw(occupants: Citizen[], season: ReturnType<typeof getSeasonFromMonth>, house?: House): number {
   let sum = 0;
+  const npcOwned = Boolean(house && house.ownerId !== 'gov');
+  if (npcOwned && house) {
+    for (const item of house.sharedAppliances ?? []) sum += drawForItem(item, season);
+  }
   for (const occ of occupants) {
     for (const item of occ.inventory.electronics ?? []) {
-      const spec = APPLIANCE_CATALOG[item.applianceId];
-      if (!spec) continue;
-      if (item.broken) {
-        if (item.applianceId === 'lamp') sum += 0.8;
-        continue;
-      }
-      if (item.applianceId === 'fan' && season !== 'Summer' && season !== 'Spring') continue;
-      if (item.applianceId === 'heater' && season !== 'Winter') continue;
-      sum += spec.baseDailyUnits[item.tier];
+      if (npcOwned && isSharedHouseholdAppliance(item.applianceId)) continue;
+      sum += drawForItem(item, season);
     }
   }
   return sum;
